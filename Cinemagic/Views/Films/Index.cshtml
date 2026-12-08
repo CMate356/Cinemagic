@@ -94,7 +94,7 @@
                                     }
                                 </div>
 
-                                <!-- Proiecții grupate după format și limbă (AICI ERA EROAREA - adăugat paranteze la foreach) -->
+                                <!-- Proiecții grupate după format și limbă -->
                                 @foreach (var formatGroup in group.GroupBy(s => new { s.Format, s.Language }))
                                 {
                                     <div class="mb-2">
@@ -102,9 +102,24 @@
                                         <div class="d-flex flex-wrap gap-2">
                                             @foreach (var screening in formatGroup.OrderBy(s => s.StartTime))
                                             {
-                                                <a href="#" class="btn btn-outline-gold btn-sm px-3">
-                                                    @screening.StartTime.ToString("HH:mm")
-                                                </a>
+                                                if (screening.AvailableSeats > 0)
+                                                {
+                                                    <a asp-controller="Screenings"
+                                                       asp-action="SelectSeats"
+                                                       asp-route-screeningId="@screening.Id"
+                                                       class="btn btn-outline-gold btn-sm px-3">
+                                                        @screening.StartTime.ToString("HH:mm")
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-secondary btn-sm px-3 disabled"
+                                                            disabled
+                                                            title="Sold out">
+                                                        @screening.StartTime.ToString("HH:mm")
+                                                    </button>
+                                                }
                                             }
                                         </div>
                                     </div>
