@@ -1,0 +1,83 @@
+﻿@model ReviewSectionViewModel
+@{
+    string Stars(double value)
+    {
+        var full = (int)Math.Round(value);
+        return new string('★', full) + new string('☆', 5 - full);
+    }
+}
+
+<div class="card p-4 mt-4" id="reviews">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <h2 class="h5 text-gold m-0">Reviews</h2>
+        @if (Model.Reviews.Count > 0)
+        {
+            <span class="rating-stars fs-5">@Stars(Model.Average)</span>
+            <span class="text-muted">@Model.Average.ToString("0.0") / 5 · @Model.Reviews.Count review(s)</span>
+        }
+    </div>
+
+    @if (Model.Reviews.Count == 0)
+    {
+        <p class="text-muted">No reviews yet.</p>
+    }
+    else
+    {
+        <ul class="list-unstyled mb-4">
+            @foreach (var r in Model.Reviews)
+            {
+                <li class="border-bottom border-secondary py-3">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <span class="fw-semibold">@(r.User?.FullName ?? "Customer")</span>
+                        <span class="small text-muted">@r.CreatedAt.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    <div class="rating-stars">@Stars(r.Rating)</div>
+                    @if (!string.IsNullOrWhiteSpace(r.Comment))
+                    {
+                        <p class="mb-0 mt-1">@r.Comment</p>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (!Model.IsAuthenticated)
+    {
+        <p class="small text-muted m-0">
+            <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="text-gold">Log in</a>
+            to leave a review.
+        </p>
+    }
+    else if (!Model.CanReview)
+    {
+        <p class="small text-muted m-0">Only customers with a paid order for this product can leave a review.</p>
+    }
+    else
+    {
+        <h3 class="h6 text-gold">@(Model.MyReview == null ? "Write a review" : "Edit your review")</h3>
+        @if (Model.MyReview?.IsHidden == true)
+        {
+            <p class="small text-warning">Your review was hidden by an administrator.</p>
+        }
+        <form asp-controller="Reviews" asp-action="Create" method="post" class="row g-2">
+            <input type="hidden" name="ProductId" value="@Model.ProductId" />
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div class="col-sm-3">
+                <label class="form-label small" for="Rating-@Model.ProductId">Rating</label>
+                <select class="form-select" name="Rating" id="Rating-@Model.ProductId">
+                    @for (var i = 5; i >= 1; i--)
+                    {
+                        <option value="@i" selected="@((Model.MyReview?.Rating ?? 5) == i)">@i ★</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-9">
+                <label class="form-label small" for="Comment-@Model.ProductId">Comment (optional)</label>
+                <textarea class="form-control" name="Comment" id="Comment-@Model.ProductId" rows="2" maxlength="1000">@Model.MyReview?.Comment</textarea>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-gold btn-sm">@(Model.MyReview == null ? "Submit review" : "Update review")</button>
+            </div>
+        </form>
+    }
+</div>

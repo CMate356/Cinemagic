@@ -12,7 +12,7 @@ namespace Cinemagic.Controllers
             _context = context;
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Select(int id)
         {
             var cinema = await _context.Cinemas.FindAsync(id);

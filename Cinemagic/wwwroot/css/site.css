@@ -175,3 +175,74 @@ h1, h2, h3, .brand-title {
     border-top-left-radius: 8px;
     border-top-right-radius: 8px;
 }
+
+/* Text secundar lizibil pe fundalul inchis (Bootstrap il face gri inchis) */
+.text-muted {
+    color: #9aa3b8 !important;
+}
+
+/* Placeholder lizibil pe fundal inchis */
+.form-control::placeholder {
+    color: #8b93a7 !important;
+    opacity: 1;
+}
+
+.form-label, .form-check-label {
+    color: var(--text-primary);
+}
+
+/* ---------- Admin panel ---------- */
+.admin-nav .nav-link {
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background-color: var(--bg-card);
+}
+
+    .admin-nav .nav-link.active, .admin-nav .nav-link:hover {
+        background-color: var(--accent-gold);
+        color: #0b0e14;
+        border-color: var(--accent-gold);
+    }
+
+.table-admin {
+    --bs-table-bg: var(--bg-card);
+    --bs-table-color: var(--text-primary);
+    --bs-table-border-color: var(--border-color);
+    --bs-table-hover-bg: #1b2140;
+    --bs-table-hover-color: var(--text-primary);
+}
+
+.admin-thumb {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.stat-tile {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    height: 100%;
+}
+
+    .stat-tile .stat-label {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #9aa3b8;
+    }
+
+    .stat-tile .stat-value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: var(--text-gold);
+    }
+
+.rating-stars {
+    color: var(--text-gold);
+    letter-spacing: 1px;
+}

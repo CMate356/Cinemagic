@@ -1,0 +1,21 @@
+﻿@model ProductFormViewModel
+@{
+    ViewData["Title"] = "Admin - New product";
+}
+
+<partial name="_AdminNav" />
+
+<div class="card p-4">
+    <h2 class="h5 text-gold mb-3">New product</h2>
+    <form asp-action="Create" method="post" enctype="multipart/form-data">
+        <partial name="_ProductForm" model="Model" />
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-gold">Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

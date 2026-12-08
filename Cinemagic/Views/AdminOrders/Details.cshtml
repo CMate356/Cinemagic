@@ -1,0 +1,113 @@
+﻿@model AdminOrderDetailsViewModel
+@using Cinemagic.Services
+@{
+    var o = Model.Order;
+    ViewData["Title"] = $"Admin - Order #{o.Id}";
+}
+
+<partial name="_AdminNav" />
+
+<div class="mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">&larr; Back to orders</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card p-4 h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h2 class="h5 text-gold m-0">Order #@o.Id</h2>
+                <span class="badge fs-6 @OrderStatus.BadgeClass(o.Status)">@o.Status</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-admin align-middle">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Unit price</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var i in o.OrderItems)
+                        {
+                            <tr>
+                                <td>
+                                    @if (i.Screening != null)
+                                    {
+                                        <div>@i.Screening.Product?.Title <span class="badge bg-secondary">Ticket</span></div>
+                                        <div class="small text-muted">
+                                            @i.Screening.Cinema?.Name · @i.Screening.StartTime.ToString("dd.MM.yyyy HH:mm") · @i.Screening.Format
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @i.Product?.Title
+                                    }
+                                </td>
+                                <td class="text-end">@i.Quantity</td>
+                                <td class="text-end">@i.UnitPrice.ToString("0.00")</td>
+                                <td class="text-end">@((i.Quantity * i.UnitPrice).ToString("0.00"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-end text-muted">Subtotal</td><td class="text-end">@o.Subtotal.ToString("0.00")</td></tr>
+                        <tr><td colspan="3" class="text-end text-muted">Delivery (@o.DeliveryMethod?.Name)</td><td class="text-end">@o.DeliveryCost.ToString("0.00")</td></tr>
+                        @if (o.DiscountAmount > 0)
+                        {
+                            <tr><td colspan="3" class="text-end text-muted">Discount @(o.DiscountCode?.Code)</td><td class="text-end">-@o.DiscountAmount.ToString("0.00")</td></tr>
+                        }
+                        <tr><td colspan="3" class="text-end fw-bold">Total</td><td class="text-end fw-bold text-gold">@o.TotalAmount.ToString("0.00") RON</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card p-4 mb-3">
+            <h3 class="h6 text-gold">Customer</h3>
+            <div>@o.User?.FullName</div>
+            <div class="small text-muted">@o.ContactEmail</div>
+            <div class="small text-muted mt-2">Placed on @o.OrderDate.ToString("dd.MM.yyyy HH:mm")</div>
+        </div>
+
+        <div class="card p-4 mb-3">
+            <h3 class="h6 text-gold">Delivery address</h3>
+            <div>@o.ShippingStreet</div>
+            <div>@o.ShippingCity</div>
+            <div class="small text-muted">@o.ShippingPhone</div>
+        </div>
+
+        <div class="card p-4">
+            <h3 class="h6 text-gold">Change status</h3>
+            @if (Model.NextStatuses.Count == 0)
+            {
+                <p class="small text-muted m-0">This order is final (@o.Status). No further changes are allowed.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var next in Model.NextStatuses)
+                    {
+                        <form asp-action="SetStatus" asp-route-id="@o.Id" method="post"
+                              onsubmit="return confirm('Change order #@o.Id to @next?');">
+                            <input type="hidden" name="newStatus" value="@next" />
+                            <button type="submit" class="btn btn-sm @(next == OrderStatus.Cancelled ? "btn-outline-danger" : "btn-gold")">
+                                Mark as @next
+                            </button>
+                        </form>
+                    }
+                </div>
+            }
+            @if (o.Status == OrderStatus.Pending)
+            {
+                <p class="small text-muted mt-3 mb-0">
+                    Pending → Paid is set only by the signed Stripe webhook, not by an administrator.
+                </p>
+            }
+        </div>
+    </div>
+</div>

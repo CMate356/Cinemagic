@@ -1,0 +1,43 @@
+﻿@model List<AdminCategoryRow>
+@{
+    ViewData["Title"] = "Admin - Categories";
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex justify-content-end mb-3">
+    <a asp-action="Create" class="btn btn-gold">+ New category</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-admin table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Description</th>
+                <th class="text-end">Products</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model)
+            {
+                <tr>
+                    <td class="fw-semibold">@row.Category.Name</td>
+                    <td class="text-muted small">@row.Category.Description</td>
+                    <td class="text-end">@row.ProductCount</td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Edit" asp-route-id="@row.Category.Id" class="btn btn-sm btn-outline-gold">Edit</a>
+                        <form asp-action="Delete" asp-route-id="@row.Category.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Delete this category?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" disabled="@(row.ProductCount > 0)"
+                                    title="@(row.ProductCount > 0 ? "Only empty categories can be deleted" : "Delete")">
+                                Delete
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

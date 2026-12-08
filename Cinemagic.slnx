@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="Cinemagic.Tests/Cinemagic.Tests..csproj" Id="092373b0-303f-4a18-b040-25fb6cf0c33e" />
   <Project Path="Cinemagic/Cinemagic.csproj" />
 </Solution>

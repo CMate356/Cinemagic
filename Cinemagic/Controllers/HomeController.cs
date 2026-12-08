@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using Cinemagic.Infrastructure;
+using Cinemagic.Models;
 using Cinemagic.Services;
 using Cinemagic.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -32,7 +34,7 @@ public class HomeController : Controller
 
         var model = new CinemaSelectionViewModel
         {
-            Query = q,
+            Query = q ?? string.Empty,
             SelectedCinemaId = SelectedCinema.Get(Request),
             Cinemas = (await _cinemas.SearchAsync(q)).ToList(),
             RecommendedProducts = recommended,
@@ -41,4 +43,12 @@ public class HomeController : Controller
 
         return View(model);
     }
+
+    [HttpGet]
+    public IActionResult Privacy() => View();
+
+    [HttpGet]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Error() =>
+        View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 }
