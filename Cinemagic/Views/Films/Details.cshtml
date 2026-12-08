@@ -1,0 +1,167 @@
+﻿@model Cinemagic.ViewModels.FilmDetailsViewModel
+
+@{
+    ViewData["Title"] = Model.Film.Title;
+    var details = Model.Film.FilmDetails;
+
+    var genres = details?.FilmGenres?
+        .Select(fg => fg.Genre?.Name)
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .ToList() ?? new List<string?>();
+
+    var directors = details?.Directors?
+        .Select(d => d.Person?.FullName)
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .ToList() ?? new List<string?>();
+
+    var castNames = details?.CastMembers?
+        .Select(cm => cm.Person?.FullName)
+        .Where(n => !string.IsNullOrWhiteSpace(n))
+        .ToList() ?? new List<string?>();
+}
+
+<section class="py-4">
+    <div class="container">
+        <div class="mb-4">
+            <a asp-controller="Films" asp-action="Index" class="btn btn-outline-secondary btn-sm">&larr; Back to schedule</a>
+        </div>
+
+        <div class="card p-4 border-secondary mb-5">
+            <div class="row g-4 align-items-start">
+                <div class="col-md-4 col-lg-3">
+                    @if (!string.IsNullOrWhiteSpace(Model.Film.ImageUrl))
+                    {
+                        <img src="@Model.Film.ImageUrl"
+                             alt="@Model.Film.Title"
+                             class="img-fluid rounded border border-secondary w-100"
+                             style="object-fit: cover; max-height: 430px;" />
+                    }
+                    else
+                    {
+                        <div class="d-flex align-items-center justify-content-center bg-dark border border-secondary rounded text-muted-custom"
+                             style="height: 360px;">
+                            No Poster
+                        </div>
+                    }
+                </div>
+
+                <div class="col-md-8 col-lg-9">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                        <h1 class="h3 text-light font-serif mb-0">@Model.Film.Title</h1>
+                        @if (!string.IsNullOrWhiteSpace(details?.AgeRating))
+                        {
+                            <span class="badge bg-dark border border-warning text-gold px-3 py-2">@details.AgeRating</span>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(details?.OriginalTitle) &&
+                         !string.Equals(details.OriginalTitle, Model.Film.Title, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <div class="text-muted-custom fst-italic small mb-2">Original title: @details.OriginalTitle</div>
+                    }
+
+                    <div class="text-muted-custom small mb-3">
+                        @if (genres.Count > 0)
+                        {
+                            <span>@string.Join(", ", genres)</span>
+                        }
+                        @if (details?.DurationMinutes > 0)
+                        {
+                            <span> &bull; @details.DurationMinutes min</span>
+                        }
+                        @if (details?.ReleaseDate != default && details?.ReleaseDate != null)
+                        {
+                            <span> &bull; @details.ReleaseDate.ToString("dd MMM yyyy")</span>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Film.Description))
+                    {
+                        <p class="text-light mb-3">@Model.Film.Description</p>
+                    }
+
+                    @if (directors.Count > 0)
+                    {
+                        <div class="small mb-1">
+                            <span class="text-muted-custom">Directors:</span>
+                            <span class="text-light">@string.Join(", ", directors)</span>
+                        </div>
+                    }
+
+                    @if (castNames.Count > 0)
+                    {
+                        <div class="small mb-3">
+                            <span class="text-muted-custom">Cast:</span>
+                            <span class="text-light">@string.Join(", ", castNames)</span>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(details?.TrailerUrl))
+                    {
+                        <div class="mb-4">
+                            <a href="@details.TrailerUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline-warning btn-sm">
+                                Watch Trailer
+                            </a>
+                        </div>
+                    }
+
+                    <h2 class="h5 text-gold font-serif mb-3">Available Screenings</h2>
+
+                    @if (Model.Screenings.Count == 0)
+                    {
+                        <p class="text-muted-custom small mb-0">No screenings scheduled right now.</p>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var s in Model.Screenings)
+                            {
+                                <a asp-controller="Screenings"
+                                   asp-action="SelectSeats"
+                                   asp-route-screeningId="@s.Id"
+                                   class="btn btn-outline-light btn-sm text-start px-3 py-2">
+                                    <div class="fw-semibold">@s.StartTime.ToString("dd MMM, HH:mm")</div>
+                                    <div class="small text-muted-custom">
+                                        @s.Cinema?.Name &bull; @s.Format &bull; @s.Price.ToString("0.00") RON
+                                    </div>
+                                </a>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (Model.SimilarFilms.Count > 0)
+        {
+            <div class="mt-4">
+                <h2 class="h4 text-gold font-serif mb-3">Similar Films</h2>
+                <div class="row g-4">
+                    @foreach (var sim in Model.SimilarFilms)
+                    {
+                        <div class="col-sm-6 col-lg-3">
+                            <a asp-controller="Films"
+                               asp-action="Details"
+                               asp-route-id="@sim.Id"
+                               class="text-decoration-none">
+                                <div class="card h-100 border-secondary">
+                                    @if (!string.IsNullOrWhiteSpace(sim.ImageUrl))
+                                    {
+                                        <img src="@sim.ImageUrl"
+                                             alt="@sim.Title"
+                                             class="card-img-top"
+                                             style="height: 240px; object-fit: cover;" />
+                                    }
+                                    <div class="card-body">
+                                        <h3 class="h6 text-light mb-1">@sim.Title</h3>
+                                        <div class="text-gold small fw-semibold">@sim.Price.ToString("0.00") RON</div>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>

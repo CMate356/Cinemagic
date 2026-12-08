@@ -25,12 +25,7 @@ namespace Cinemagic.Services
 
             if (targetFilm?.FilmDetails == null)
             {
-                return await _context.Products
-                    .Include(p => p.FilmDetails)
-                        .ThenInclude(fd => fd.FilmGenres)
-                    .Where(p => p.FilmDetails != null && p.Id != filmProductId)
-                    .Take(count)
-                    .ToListAsync();
+                return new List<Product>();
             }
 
             var targetGenreIds = targetFilm.FilmDetails.FilmGenres
@@ -40,6 +35,12 @@ namespace Cinemagic.Services
             var targetDirectorIds = targetFilm.FilmDetails.Directors
                 .Select(d => d.PersonId)
                 .ToHashSet();
+
+            // Dacă filmul curent nu are nici genuri setate, nici regizori, nu putem garanta similitudine reală
+            if (targetGenreIds.Count == 0 && targetDirectorIds.Count == 0)
+            {
+                return new List<Product>();
+            }
 
             var targetRating = targetFilm.FilmDetails.AgeRating;
 
@@ -58,11 +59,20 @@ namespace Cinemagic.Services
                     var details = p.FilmDetails!;
                     int sharedGenres = details.FilmGenres.Count(fg => targetGenreIds.Contains(fg.GenreId));
                     int sharedDirectors = details.Directors.Count(d => targetDirectorIds.Contains(d.PersonId));
-                    int sameRating = string.Equals(details.AgeRating, targetRating, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    bool hasRealMatch = sharedGenres > 0 || sharedDirectors > 0;
 
-                    int score = (sharedGenres * 3) + (sharedDirectors * 4) + sameRating;
-                    return new { Product = p, Score = score };
+                    int sameRating = !string.IsNullOrWhiteSpace(targetRating) &&
+                                     string.Equals(details.AgeRating, targetRating, StringComparison.OrdinalIgnoreCase)
+                        ? 1
+                        : 0;
+
+                    int score = hasRealMatch
+                        ? (sharedGenres * 5) + (sharedDirectors * 4) + sameRating
+                        : 0;
+
+                    return new { Product = p, Score = score, HasRealMatch = hasRealMatch };
                 })
+                .Where(x => x.HasRealMatch && x.Score > 0)
                 .OrderByDescending(x => x.Score)
                 .ThenBy(x => x.Product.Title)
                 .Take(count)
@@ -85,10 +95,34 @@ namespace Cinemagic.Services
                     .Select(oi => oi.ProductId)
                     .ToListAsync();
 
-                var interactedIds = new HashSet<int>(wishlistProductIds);
+                var cartItems = await _context.Carts
+                    .Where(c => c.UserId == userId.Value)
+                    .SelectMany(c => c.CartItems)
+                    .Include(ci => ci.Screening)
+                        .ThenInclude(s => s!.Product)
+                            .ThenInclude(p => p!.FilmDetails)
+                                .ThenInclude(fd => fd!.FilmGenres)
+                    .ToListAsync();
 
-                interactedIds.UnionWith(
-                    orderedProductIds.Where(id => id.HasValue).Select(id => id!.Value));
+                var cartProductIds = cartItems
+                    .Where(ci => ci.ProductId.HasValue)
+                    .Select(ci => ci.ProductId!.Value)
+                    .ToList();
+
+                var cartTicketFilms = cartItems
+                    .Where(ci => ci.Screening?.Product != null)
+                    .Select(ci => ci.Screening!.Product!)
+                    .DistinctBy(p => p.Id)
+                    .ToList();
+
+                int totalTicketsInCart = cartItems
+                    .Where(ci => ci.ScreeningId.HasValue)
+                    .Sum(ci => ci.Quantity);
+
+                var interactedIds = new HashSet<int>(wishlistProductIds);
+                interactedIds.UnionWith(orderedProductIds.Where(id => id.HasValue).Select(id => id!.Value));
+                interactedIds.UnionWith(cartProductIds);
+                interactedIds.UnionWith(cartTicketFilms.Select(f => f.Id));
 
                 var interactedProducts = await _context.Products
                     .Include(p => p.FilmDetails)
@@ -102,9 +136,26 @@ namespace Cinemagic.Services
                     .Select(fg => fg.GenreId)
                     .ToHashSet();
 
+                // Adăugăm explicit genurile filmelor pentru care are bilete în coș
+                foreach (var film in cartTicketFilms)
+                {
+                    if (film.FilmDetails != null)
+                    {
+                        foreach (var fg in film.FilmDetails.FilmGenres)
+                        {
+                            preferredGenreIds.Add(fg.GenreId);
+                        }
+                    }
+                }
+
                 var preferredCategoryIds = interactedProducts
                     .Select(p => p.CategoryId)
                     .ToHashSet();
+
+                foreach (var film in cartTicketFilms)
+                {
+                    preferredCategoryIds.Add(film.CategoryId);
+                }
 
                 var candidates = await _context.Products
                     .Include(p => p.Category)
@@ -121,7 +172,12 @@ namespace Cinemagic.Services
                         {
                             int genreMatches = p.FilmDetails?.FilmGenres.Count(fg => preferredGenreIds.Contains(fg.GenreId)) ?? 0;
                             int categoryMatch = preferredCategoryIds.Contains(p.CategoryId) ? 1 : 0;
-                            int score = (genreMatches * 3) + (categoryMatch * 2);
+
+                            // Dacă utilizatorul are bilete în coș, ridicăm ușor produsele non-film disponibile în stoc (snacks/merch)
+                            bool isCompanionItem = p.FilmDetails == null && totalTicketsInCart > 0 && p.StockQuantity > 0;
+                            int companionBoost = isCompanionItem ? Math.Min(2, totalTicketsInCart) : 0;
+
+                            int score = (genreMatches * 3) + (categoryMatch * 2) + companionBoost;
                             return new { Product = p, Score = score };
                         })
                         .OrderByDescending(x => x.Score)
