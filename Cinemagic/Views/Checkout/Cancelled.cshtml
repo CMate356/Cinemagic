@@ -1,0 +1,17 @@
+﻿@using Cinemagic.Services
+@model CheckoutResultViewModel
+@{
+    ViewData["Title"] = "Plată anulată";
+}
+
+<h1 class="h3 mb-3" style="color:#d4af37;">Plata nu a fost finalizată</h1>
+
+<div class="alert alert-warning">
+    Comanda <strong>#@Model.OrderId</strong> (@Model.Total.ToString("0.00") RON) a rămas
+    <strong>@OrderStatus.Label(Model.Status).ToLower()</strong>. Nu ți s-a retras nimic de pe card și stocul nu s-a modificat.
+</div>
+
+<div class="d-flex gap-2">
+    <a asp-controller="Cart" asp-action="Index" class="btn btn-outline-light">Înapoi la coș</a>
+    <a asp-action="Summary" class="btn px-4" style="background-color:#d4af37;color:#000;font-weight:600;">Încearcă din nou</a>
+</div>

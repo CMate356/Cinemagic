@@ -9,14 +9,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cinemagic.Controllers
 {
-    /// Checkout steps 1-3: contact and address, delivery method, summary.
-    /// Step 4 (POST /Checkout/Pay), the confirmation page and the Stripe webhook come next.
+    /// Checkout: contact and address, delivery method, summary, payment (Stripe), confirmation.
     /// Prices are always read from the database, never from the form.
+    /// An order becomes Paid only in StripeWebhookController, never here.
     [Authorize]
     public class CheckoutController(
         ApplicationDbContext db,
         CheckoutCartService cartService,
-        CurrentUserService currentUser) : Controller
+        CurrentUserService currentUser,
+        SeatReservationService seats,
+        IPaymentGateway gateway,
+        OrderStatusService orderStatus,
+        ILogger<CheckoutController> logger) : Controller
     {
         private const string StateKey = "Cinemagic_Checkout";
 
@@ -205,6 +209,139 @@ namespace Cinemagic.Controllers
                 DeliveryCost = method.Cost,
                 DiscountAmount = 0m
             });
+        }
+
+        // Step 4: payment ----------------------------------------------------------------------
+
+        // POST /Checkout/Pay: saves the order as Pending (Unpaid), then sends the customer to Stripe.
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Pay()
+        {
+            if (await currentUser.GetUserIdAsync(User) is not int userId) return Challenge();
+            var cart = await cartService.LoadAsync(userId, HttpContext.Session);
+            if (!cart.Ok) return BackToCart(cart);
+
+            var state = LoadState(userId);
+            if (string.IsNullOrEmpty(state.ContactEmail)) return RedirectToAction(nameof(Index));
+
+            var methods = await AllowedMethodsAsync(cart.HasPhysicalItems);
+            var method = methods.FirstOrDefault(m => m.Id == state.DeliveryMethodId);
+            if (method is null) return RedirectToAction(nameof(Delivery));
+
+            // The customer will be on Stripe's page for a while: keep the seats held for 30 minutes.
+            foreach (var line in cart.Lines.Where(l => l.IsTicket))
+            {
+                var hold = await seats.ValidateAndExtendHoldAsync(
+                    line.ScreeningId!.Value, CheckoutCartService.HolderKey(userId),
+                    SeatReservationService.NormalizeSeatCodes(line.Seats), TimeSpan.FromMinutes(30));
+                if (!hold.Success)
+                {
+                    TempData["WarningMessage"] = hold.ErrorMessage ?? "Rezervarea locurilor a expirat.";
+                    return RedirectToAction("Index", "Cart");
+                }
+            }
+
+            // Orders keep a copy of the address, the delivery cost and the unit prices at the time of purchase.
+            var hasAddress = !string.IsNullOrWhiteSpace(state.Street) && !string.IsNullOrWhiteSpace(state.City);
+            var order = new Order
+            {
+                UserId = userId,
+                DeliveryMethodId = method.Id,
+                Status = OrderStatus.Pending,
+                OrderDate = DateTime.Now,
+                ContactEmail = state.ContactEmail,
+                ShippingStreet = hasAddress
+                    ? state.Street
+                    : (DeliveryRules.IsETicket(method) ? "E-ticket (trimis pe email)" : "Ridicare de la casa de bilete"),
+                ShippingCity = hasAddress ? state.City : "-",
+                ShippingPhone = state.Phone,
+                DeliveryCost = method.Cost,
+                DiscountAmount = 0m // discount codes are added in week 10
+            };
+            foreach (var line in cart.Lines)
+            {
+                order.OrderItems.Add(new OrderItem
+                {
+                    ProductId = line.ProductId,
+                    ScreeningId = line.ScreeningId,
+                    Quantity = line.Quantity,
+                    UnitPrice = line.UnitPrice
+                });
+            }
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+
+            // The seat codes live only in the session, so they are saved now for the webhook (step 3) and the e-mail.
+            foreach (var line in cart.Lines.Where(l => l.IsTicket))
+            {
+                seats.SaveOrderTicketsSnapshot(order.Id, new TicketSeatSnapshot(
+                    line.ScreeningId!.Value, "", line.CinemaName ?? "", line.Title,
+                    line.StartTime ?? DateTime.MinValue, line.Format ?? "", line.Language ?? "",
+                    line.UnitPrice, SeatReservationService.NormalizeSeatCodes(line.Seats)));
+            }
+
+            try
+            {
+                var successUrl = Url.Action(nameof(Confirmation), "Checkout", new { orderId = order.Id }, Request.Scheme)!;
+                var cancelUrl = Url.Action(nameof(Cancelled), "Checkout", new { orderId = order.Id }, Request.Scheme)!;
+
+                // order.OrderItems is loaded, so order.TotalAmount (used for the Stripe amount) is correct.
+                var session = await gateway.CreateCheckoutSessionAsync(order, successUrl, cancelUrl);
+
+                order.StripeSessionId = session.Id;
+                await db.SaveChangesAsync();
+
+                return Redirect(session.Url);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not create the Stripe session for order {OrderId}.", order.Id);
+                await orderStatus.ChangeAsync(order.Id, OrderStatus.Cancelled);
+                TempData["WarningMessage"] = "Plata nu a putut fi pornită. Încearcă din nou.";
+                return RedirectToAction(nameof(Summary));
+            }
+        }
+
+        // GET /Checkout/Confirmation/{orderId}: where Stripe sends the browser after payment.
+        // This page does NOT mark the order Paid. It only shows the status the webhook has set.
+        [HttpGet("Checkout/Confirmation/{orderId:int}")]
+        public async Task<IActionResult> Confirmation(int orderId, int n = 0)
+        {
+            if (await currentUser.GetUserIdAsync(User) is not int userId) return Challenge();
+
+            var order = await db.Orders.AsNoTracking().Include(o => o.OrderItems)
+                .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId);
+            if (order is null) return NotFound();
+
+            if (order.Status == OrderStatus.Paid)
+            {
+                // The order is finished: forget the checkout form and the seat codes of the old cart.
+                HttpContext.Session.Remove(StateKey);
+                var cartId = await db.Carts.AsNoTracking().Where(c => c.UserId == userId)
+                    .Select(c => (int?)c.Id).FirstOrDefaultAsync();
+                if (cartId.HasValue) HttpContext.Session.Remove(CheckoutCartService.SeatsKey(cartId.Value));
+            }
+
+            return View(new CheckoutResultViewModel
+            {
+                OrderId = order.Id,
+                Status = order.Status,
+                Total = order.TotalAmount,
+                Attempt = n
+            });
+        }
+
+        // GET /Checkout/Cancelled/{orderId}: the customer left Stripe's page. The order stays Pending (Unpaid).
+        [HttpGet("Checkout/Cancelled/{orderId:int}")]
+        public async Task<IActionResult> Cancelled(int orderId)
+        {
+            if (await currentUser.GetUserIdAsync(User) is not int userId) return Challenge();
+
+            var order = await db.Orders.AsNoTracking().Include(o => o.OrderItems)
+                .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId);
+            if (order is null) return NotFound();
+
+            return View(new CheckoutResultViewModel { OrderId = order.Id, Status = order.Status, Total = order.TotalAmount });
         }
     }
 }

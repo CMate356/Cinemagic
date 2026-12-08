@@ -1,0 +1,49 @@
+﻿@using Cinemagic.Services
+@model CheckoutResultViewModel
+@{
+    ViewData["Title"] = "Confirmare comandă";
+}
+
+<h1 class="h3 mb-3" style="color:#d4af37;">Comanda #@Model.OrderId</h1>
+<partial name="_Steps" model="4" />
+
+@if (Model.Status == OrderStatus.Paid)
+{
+    <div class="alert alert-success">
+        Plata a fost confirmată. Numărul comenzii tale este <strong>#@Model.OrderId</strong>.
+        Total plătit: <strong>@Model.Total.ToString("0.00") RON</strong>.
+    </div>
+}
+else if (Model.Status == OrderStatus.Pending)
+{
+    if (Model.Attempt < 20)
+    {
+        <div class="alert alert-info">Așteptăm confirmarea plății de la Stripe. Pagina se actualizează singură.</div>
+    }
+    else
+    {
+        <div class="alert alert-warning">
+            Plata nu a fost confirmată încă. Reîncarcă pagina peste câteva momente sau verifică lista comenzilor.
+        </div>
+    }
+}
+else
+{
+    <div class="alert alert-secondary">Comanda are statusul: @OrderStatus.Label(Model.Status).</div>
+}
+
+<div class="d-flex gap-2">
+    <a asp-controller="Orders" asp-action="Index" class="btn btn-outline-light">Comenzile mele</a>
+    <a asp-controller="Home" asp-action="Index" class="btn px-4" style="background-color:#d4af37;color:#000;font-weight:600;">Înapoi la început</a>
+</div>
+
+@section Scripts {
+    @if (Model.Status == OrderStatus.Pending && Model.Attempt < 20)
+    {
+        <script>
+            setTimeout(function () {
+                window.location.href = '@Url.Action("Confirmation", "Checkout", new { orderId = Model.OrderId, n = Model.Attempt + 1 })';
+            }, 3000);
+        </script>
+    }
+}

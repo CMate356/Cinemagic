@@ -10,6 +10,12 @@ public record CheckoutLine(
     int CartItemId, int? ProductId, int? ScreeningId,
     string Title, string? Detail, int Quantity, decimal UnitPrice, string? Seats)
 {
+    // Screening details (tickets only), kept for the ticket snapshot and the confirmation email.
+    public string? CinemaName { get; init; }
+    public DateTime? StartTime { get; init; }
+    public string? Format { get; init; }
+    public string? Language { get; init; }
+
     public decimal Total => Quantity * UnitPrice;
     public bool IsTicket => ScreeningId.HasValue;
 }
@@ -42,7 +48,7 @@ public static class DeliveryRules
 public class CheckoutCartService(ApplicationDbContext db, SeatReservationService seats)
 {
     // Same key as CartController.GetSeatsSessionKey: the seat codes of each screening are kept in the session.
-    private static string SeatsKey(int cartId) => $"Cinemagic_CartSeats_{cartId}";
+    public static string SeatsKey(int cartId) => $"Cinemagic_CartSeats_{cartId}";
 
     public static string HolderKey(int userId) => $"user:{userId}";
 
@@ -86,7 +92,13 @@ public class CheckoutCartService(ApplicationDbContext db, SeatReservationService
 
                 lines.Add(new CheckoutLine(item.Id, null, s.Id, film,
                     $"{s.Cinema?.Name} · {s.StartTime:dd.MM.yyyy HH:mm} · {s.Format}",
-                    item.Quantity, s.Price, string.Join(", ", codes)));
+                    item.Quantity, s.Price, string.Join(", ", codes))
+                {
+                    CinemaName = s.Cinema?.Name,
+                    StartTime = s.StartTime,
+                    Format = s.Format,
+                    Language = s.Language
+                });
             }
             else if (item.Product is { } p)
             {
