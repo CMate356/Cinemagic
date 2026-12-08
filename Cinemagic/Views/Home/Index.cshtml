@@ -5,3 +5,33 @@
 }
 
 <partial name="_CinemaPicker" model="Model" />
+
+@if (Model.RecommendedProducts.Any())
+{
+    <section class="mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h4 text-gold mb-0">
+                @(Model.IsPersonalizedRecommendations ? "Recommended for You" : "Popular Picks")
+            </h2>
+        </div>
+
+        <div class="row g-3">
+            @foreach (var item in Model.RecommendedProducts)
+            {
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card h-100 bg-dark text-light border-secondary">
+                        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                        {
+                            <img src="@item.ImageUrl" class="card-img-top" alt="@item.Title" style="height: 220px; object-fit: cover;" />
+                        }
+                        <div class="card-body d-flex flex-column">
+                            <small class="text-muted mb-1">@item.Category?.Name</small>
+                            <h5 class="card-title h6">@item.Title</h5>
+                            <p class="mt-auto mb-0 fw-semibold text-gold">@item.Price.ToString("0.00") RON</p>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}

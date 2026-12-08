@@ -9,6 +9,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<ICinemaService, CinemaService>();
+builder.Services.AddScoped<IScreeningScheduleService, ScreeningScheduleService>();
+builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

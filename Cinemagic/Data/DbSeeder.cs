@@ -1,4 +1,5 @@
 ﻿using Cinemagic.Models;
+using Cinemagic.Services;
 
 namespace Cinemagic.Data
 {
@@ -9,11 +10,12 @@ namespace Cinemagic.Data
 
         public static void Seed(ApplicationDbContext db)
         {
-            if (db.Categories.Any()) return; 
+            if (db.Categories.Any()) return;
+
+            var scheduleService = new ScreeningScheduleService();
 
             // Categories
             var catTickets = new Category { Name = "Movie Tickets", Description = "Tickets for screenings in our cinemas." };
-            var catVideo = new Category { Name = "Home Video", Description = "Blu-ray and DVD editions." };
             var catMerch = new Category { Name = "Merch", Description = "Posters, mugs, bags and collectibles." };
             var catSnacks = new Category { Name = "Snacks & Gift Cards", Description = "Popcorn, drinks and gift cards." };
 
@@ -72,7 +74,7 @@ namespace Cinemagic.Data
             }
 
             // Non-film products
-            Product Item(Category c, string title, string desc, decimal price, int stock, string imageURL = null) => new Product
+            Product Item(Category c, string title, string desc, decimal price, int stock, string? imageURL = null) => new Product
             {
                 Category = c,
                 Title = title,
@@ -81,13 +83,6 @@ namespace Cinemagic.Data
                 StockQuantity = stock,
                 ImageUrl = imageURL ?? Img(title, 600, 600)
             };
-
-            var video = new List<Product>();
-            for (int i = 0; i < films.Length; i++)
-            {
-                string kind = i % 2 == 0 ? "Blu-ray" : "DVD";
-                video.Add(Item(catVideo, films[i].Title + " – " + kind, kind + " edition of " + films[i].Title + ".", i % 2 == 0 ? 69.90m : 44.90m, 10 + i * 3));
-            }
 
             var merch = new List<Product>
             {
@@ -100,7 +95,7 @@ namespace Cinemagic.Data
 
             var snacks = new List<Product>
             {
-                Item(catSnacks, "Popcorn – Small", "Salted popcorn, small box.", 14.90m, 200,"/images/PopcornS.png" ),
+                Item(catSnacks, "Popcorn – Small", "Salted popcorn, small box.", 14.90m, 200, "/images/PopcornS.png"),
                 Item(catSnacks, "Popcorn – Medium", "Salted popcorn, medium box.", 19.90m, 200, "/images/PopcornM.png"),
                 Item(catSnacks, "Popcorn – Large", "Salted popcorn, large box.", 24.90m, 200, "/images/PopcornL.png"),
                 Item(catSnacks, "Nachos with Cheese", "Nachos with warm cheese sauce.", 22.90m, 150, "/images/Nachos.png"),
@@ -121,70 +116,8 @@ namespace Cinemagic.Data
                 new Cinema { Name = "Cinemagic Iasi", City = "Iași", Address = "Str. Exemplu 7" }
             };
 
-            // Generate screenings
-            var rng = new Random(42);
-            var formats = new[] { "2D", "3D", "VIP 2D" };
-            var languages = new[] { "Original, subtitled", "Dubbed (RO)", "English" };
-            var seatOptions = new[] { 80, 120, 150 };
-            var screenings = new List<Screening>();
-
-            for (int day = 0; day < 14; day++)
-            {
-                var targetDate = DateTime.Today.AddDays(day);
-
-                foreach (var cinema in cinemas)
-                {
-                    for (int i = 0; i < filmProducts.Count; i++)
-                    {
-                        var film = filmProducts[i];
-                        var seedData = films[i]; // Luăm datele originale din array-ul de seed
-
-                        // Verificăm automat după genuri (dacă e Animație sau Familie)
-                        bool isKidsFilm = seedData.Genres.Contains("Animation") || seedData.Genres.Contains("Family");
-
-                        List<int> scheduledHours = new List<int>();
-
-                        if (isKidsFilm)
-                        {
-                            // Matineu copii (dimineața / prânz)
-                            scheduledHours.Add(11 + ((day + i) % 2)); // 11:00 sau 12:00
-                            if ((day + i) % 2 == 0) scheduledHours.Add(14); // 14:00
-                        }
-                        else
-                        {
-                            // Filme generale (după-amiază / seară)
-                            int baseHour = 15 + ((i + day + cinema.Name.Length) % 6);
-                            scheduledHours.Add(baseHour);
-
-                            if ((i + day) % 2 == 0)
-                            {
-                                int lateHour = baseHour + 3 > 22 ? 22 : baseHour + 3;
-                                if (!scheduledHours.Contains(lateHour)) scheduledHours.Add(lateHour);
-                            }
-                        }
-
-                        foreach (var hour in scheduledHours)
-                        {
-                            string format = isKidsFilm ? "2D" : formats[(i + day + hour) % formats.Length];
-                            decimal extra = format == "VIP 2D" ? 15m : format == "3D" ? 5m : 0m;
-                            int totalSeats = seatOptions[rng.Next(seatOptions.Length)];
-                            string lang = isKidsFilm ? "Dubbed (RO)" : languages[(i + day) % languages.Length];
-
-                            screenings.Add(new Screening
-                            {
-                                Product = film,
-                                Cinema = cinema,
-                                StartTime = targetDate.AddHours(hour).AddMinutes((i * 15) % 60),
-                                Format = format,
-                                Language = lang,
-                                Price = film.Price + extra,
-                                TotalSeats = totalSeats,
-                                AvailableSeats = totalSeats
-                            });
-                        }
-                    }
-                }
-            }
+            var screenings = scheduleService.BuildScreeningsForRange(
+                filmProducts, cinemas, DateTime.Today, daysCount: 30);
 
             // Delivery and discount codes
             var delivery = new List<DeliveryMethod>
@@ -206,7 +139,8 @@ namespace Cinemagic.Data
             var customer = new User { Email = "customer@cinemagic.local", FullName = "Test Customer", Role = "Customer", PasswordHash = BCrypt.Net.BCrypt.HashPassword("Customer123!") };
             var address = new Address { User = customer, Street = "Str. Exemplu 12", City = "Bucharest", Phone = "0712345678", IsDefault = true };
 
-            var boughtProduct = video[0];
+            var boughtProduct = snacks[0];
+
             var demoOrder = new Order
             {
                 User = customer,
@@ -223,12 +157,11 @@ namespace Cinemagic.Data
             };
             demoOrder.OrderItems.Add(new OrderItem { Product = boughtProduct, Quantity = 1, UnitPrice = boughtProduct.Price });
 
-            var review = new Review { User = customer, Product = boughtProduct, Rating = 5, Comment = "Great edition, fast delivery." };
+            var review = new Review { User = customer, Product = boughtProduct, Rating = 5, Comment = "Great snack, fast delivery." };
             var wish = new Wishlist { User = customer, Product = filmProducts[0] };
 
             // Save to DB
             db.Products.AddRange(filmProducts);
-            db.Products.AddRange(video);
             db.Products.AddRange(merch);
             db.Products.AddRange(snacks);
             db.Screenings.AddRange(screenings);
