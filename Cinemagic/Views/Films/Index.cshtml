@@ -3,6 +3,8 @@
 @{
     ViewData["Title"] = "Program filme";
     var currentDay = Model.SelectedDate;
+    var currentSortBy = ViewData["SortBy"]?.ToString()
+        ?? Context.Request.Query["sortBy"].ToString();
 }
 
 <section class="films-hero py-4">
@@ -18,7 +20,7 @@
             {
                 var day = DateTime.Today.AddDays(i);
                 var isSelected = day.Date == Model.SelectedDate.Date;
-                <a href="@Url.Action("Index", new { date = day.ToString("yyyy-MM-dd"), format = Model.SelectedFormat, search = Model.SearchQuery })"
+                <a href="@Url.Action("Index", new { date = day.ToString("yyyy-MM-dd"), format = Model.SelectedFormat, search = Model.SearchQuery, sortBy = currentSortBy })"
                    class="btn @(isSelected ? "btn-gold" : "btn-outline-gold") px-3 py-2">
                     @if (i == 0)
                     {
@@ -32,12 +34,12 @@
             }
         </div>
 
-        <!-- Filtre (Format și Căutare film) -->
-        <form method="get" class="row g-3 mb-5">
+        <!-- Filtre (Format, Căutare film și Sort by) -->
+        <form method="get" id="filmsFilterForm" class="row g-2 g-md-3 align-items-center mb-4 mb-md-5">
             <input type="hidden" name="date" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" />
 
-            <div class="col-md-4">
-                <select name="format" class="form-select bg-dark text-light border-secondary" onchange="this.form.submit()">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <select name="format" class="form-select" onchange="submitCleanForm(this.form)">
                     <option value="">All formats</option>
                     @foreach (var fmt in Model.AvailableFormats)
                     {
@@ -46,12 +48,33 @@
                 </select>
             </div>
 
-            <div class="col-md-5">
-                <input type="text" name="search" value="@Model.SearchQuery" class="form-control bg-dark text-light border-secondary" placeholder="Choose a film..." autocomplete="off" />
+            <div class="col-12 col-sm-6 col-lg-3">
+                <select name="sortBy" class="form-select" onchange="submitCleanForm(this.form)">
+                    <option value="" selected="@(string.IsNullOrEmpty(currentSortBy))">Sort: Time (Earliest)</option>
+                    <option value="time_desc" selected="@(currentSortBy == "time_desc")">Sort: Time (Latest)</option>
+                    <option value="price_asc" selected="@(currentSortBy == "price_asc")">Sort: Price (Low to High)</option>
+                    <option value="price_desc" selected="@(currentSortBy == "price_desc")">Sort: Price (High to Low)</option>
+                    <option value="title_asc" selected="@(currentSortBy == "title_asc")">Sort: Title (A–Z)</option>
+                </select>
             </div>
 
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-gold w-100">Filter</button>
+            <div class="col-12 col-lg-4">
+                <input type="text"
+                       name="search"
+                       value="@Model.SearchQuery"
+                       class="form-control"
+                       placeholder="Choose a film..."
+                       autocomplete="off" />
+            </div>
+
+            <div class="col-12 col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-gold flex-grow-1">Filter</button>
+                <a asp-action="Index"
+                   asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")"
+                   class="btn btn-outline-gold"
+                   title="Reset filters">
+                    Reset
+                </a>
             </div>
         </form>
 
@@ -66,10 +89,19 @@
         {
             var groupedScreenings = Model.Screenings.GroupBy(s => s.Product);
 
+            groupedScreenings = currentSortBy switch
+            {
+                "price_asc" => groupedScreenings.OrderBy(g => g.Min(s => s.Price)).ThenBy(g => g.Min(s => s.StartTime)),
+                "price_desc" => groupedScreenings.OrderByDescending(g => g.Min(s => s.Price)).ThenBy(g => g.Min(s => s.StartTime)),
+                "time_desc" => groupedScreenings.OrderByDescending(g => g.Max(s => s.StartTime)),
+                "title_asc" => groupedScreenings.OrderBy(g => g.Key?.Title ?? string.Empty),
+                _ => groupedScreenings.OrderBy(g => g.Min(s => s.StartTime))
+            };
+
             <div class="d-flex flex-column gap-4">
                 @foreach (var group in groupedScreenings)
                 {
-                    var film = group.Key;
+                    var film = group.Key!;
                     var details = film.FilmDetails;
                     var minPrice = group.Min(s => s.Price);
                     var genresString = details != null && details.FilmGenres.Any()
@@ -80,13 +112,28 @@
                         <div class="row align-items-center">
                             <!-- Poster film -->
                             <div class="col-md-2 text-center mb-3 mb-md-0">
-                                <img src="@film.ImageUrl" alt="@film.Title" class="img-fluid rounded border border-secondary" style="max-height: 180px; object-fit: cover;" />
+                                <a asp-controller="Films"
+                                   asp-action="Details"
+                                   asp-route-id="@film.Id"
+                                   class="d-inline-block text-decoration-none">
+                                    <img src="@film.ImageUrl"
+                                         alt="@film.Title"
+                                         class="img-fluid rounded border border-secondary"
+                                         style="max-height: 180px; object-fit: cover;" />
+                                </a>
                             </div>
 
                             <!-- Detalii film -->
                             <div class="col-md-7">
-                                <h2 class="h4 text-light font-serif mb-2">@film.Title</h2>
-                                <div class="d-flex align-items-center gap-2 mb-3">
+                                <h2 class="h4 text-light font-serif mb-2">
+                                    <a asp-controller="Films"
+                                       asp-action="Details"
+                                       asp-route-id="@film.Id"
+                                       class="text-light text-decoration-none">
+                                        @film.Title
+                                    </a>
+                                </h2>
+                                <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
                                     @if (details != null)
                                     {
                                         <span class="badge bg-secondary text-dark fw-bold px-2 py-1">@details.AgeRating</span>
@@ -94,7 +141,7 @@
                                     }
                                 </div>
 
-                                <!-- Proiecții grupate după format și limbă (AICI ERA EROAREA - adăugat paranteze la foreach) -->
+                                <!-- Proiecții grupate după format și limbă -->
                                 @foreach (var formatGroup in group.GroupBy(s => new { s.Format, s.Language }))
                                 {
                                     <div class="mb-2">
@@ -102,9 +149,24 @@
                                         <div class="d-flex flex-wrap gap-2">
                                             @foreach (var screening in formatGroup.OrderBy(s => s.StartTime))
                                             {
-                                                <a href="#" class="btn btn-outline-gold btn-sm px-3">
-                                                    @screening.StartTime.ToString("HH:mm")
-                                                </a>
+                                                if (screening.AvailableSeats > 0)
+                                                {
+                                                    <a asp-controller="Screenings"
+                                                       asp-action="SelectSeats"
+                                                       asp-route-screeningId="@screening.Id"
+                                                       class="btn btn-outline-gold btn-sm px-3">
+                                                        @screening.StartTime.ToString("HH:mm")
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-secondary btn-sm px-3 disabled"
+                                                            disabled
+                                                            title="Sold out">
+                                                        @screening.StartTime.ToString("HH:mm")
+                                                    </button>
+                                                }
                                             }
                                         </div>
                                     </div>
@@ -123,3 +185,27 @@
         }
     </div>
 </section>
+
+@section Scripts {
+    <script>
+        function submitCleanForm(form) {
+            const params = new URLSearchParams();
+            const formData = new FormData(form);
+
+            for (const [key, value] of formData.entries()) {
+                if (value !== null && value.toString().trim() !== '') {
+                    params.append(key, value.toString().trim());
+                }
+            }
+
+            const query = params.toString();
+            const baseUrl = form.action || window.location.pathname;
+            window.location.href = query ? `${baseUrl}?${query}` : baseUrl;
+        }
+
+        document.getElementById('filmsFilterForm')?.addEventListener('submit', function (e) {
+            e.preventDefault();
+            submitCleanForm(this);
+        });
+    </script>
+}

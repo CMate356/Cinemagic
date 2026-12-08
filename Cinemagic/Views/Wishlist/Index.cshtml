@@ -1,0 +1,93 @@
+﻿@model IEnumerable<Cinemagic.Models.Wishlist>
+
+@{
+    ViewData["Title"] = "My Wishlist";
+    var items = Model?.Where(w => w.Product != null).ToList() ?? new List<Cinemagic.Models.Wishlist>();
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="text-light fw-bold mb-1">My Wishlist</h1>
+            <p class="text-gold small mb-0">Saved movies, snacks, and merch for later.</p>
+        </div>
+        <span class="badge bg-dark text-gold border border-gold-custom px-3 py-2 fw-semibold">
+            @items.Count @(items.Count == 1 ? "item" : "items")
+        </span>
+    </div>
+
+    @if (!items.Any())
+    {
+        <div class="text-center py-5 bg-card border border-secondary rounded p-5">
+            <h4 class="text-gold fw-semibold mb-3">Your wishlist is empty.</h4>
+            <p class="text-gold small mb-4">Save your favorite snacks, merch, or movies to find them quickly later.</p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a asp-controller="Products" asp-action="Snacks" class="btn btn-gold btn-sm px-4 fw-bold text-dark">Browse Snacks</a>
+                <a asp-controller="Products" asp-action="Merch" class="btn btn-outline-gold btn-sm px-4">Browse Merch</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var wish in items)
+            {
+                var product = wish.Product!;
+                var outOfStock = product.StockQuantity <= 0;
+
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="bg-card border border-secondary rounded h-100 d-flex flex-column justify-content-between p-3">
+                        <div>
+                            <div class="bg-dark rounded overflow-hidden border border-secondary mb-3" style="height: 190px;">
+                                @if (!string.IsNullOrEmpty(product.ImageUrl))
+                                {
+                                    <img src="@product.ImageUrl" alt="@product.Title" class="w-100 h-100 object-fit-cover" />
+                                }
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <h5 class="text-light fw-semibold mb-0">@product.Title</h5>
+                                <span class="text-gold fw-bold text-nowrap">@product.Price.ToString("0.00") RON</span>
+                            </div>
+
+                            @if (product.Category != null)
+                            {
+                                <span class="badge bg-dark text-gold border border-secondary small mb-2">@product.Category.Name</span>
+                            }
+
+                            <div class="small mb-3">
+                                @if (outOfStock)
+                                {
+                                    <span class="text-danger fw-semibold">Out of stock</span>
+                                }
+                                else
+                                {
+                                    <span class="text-gold">In stock: <strong class="text-light">@product.StockQuantity</strong></span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 pt-2 border-top border-secondary">
+                            <form asp-controller="Cart" asp-action="Add" method="post" class="flex-grow-1 m-0">
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <input type="hidden" name="quantity" value="1" />
+                                <button type="submit"
+                                        class="btn btn-gold btn-sm w-100 fw-bold text-dark"
+                                    @(outOfStock ? "disabled" : null)>
+                                    @(outOfStock ? "Unavailable" : "Add to Cart")
+                                </button>
+                            </form>
+
+                            <form asp-controller="Wishlist" asp-action="Remove" method="post" class="m-0">
+                                <input type="hidden" name="productId" value="@product.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm px-3" title="Remove from wishlist">
+                                    Remove
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

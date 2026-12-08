@@ -1,4 +1,5 @@
 ﻿using Cinemagic.Data;
+using Cinemagic.Services;
 using Cinemagic.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,10 +9,17 @@ namespace Cinemagic.Controllers
     public class FilmsController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly IScreeningScheduleService _scheduleService;
+        private readonly IRecommendationService _recommendations;
 
-        public FilmsController(ApplicationDbContext context)
+        public FilmsController(
+            ApplicationDbContext context,
+            IScreeningScheduleService scheduleService,
+            IRecommendationService recommendations)
         {
             _context = context;
+            _scheduleService = scheduleService;
+            _recommendations = recommendations;
         }
 
         public async Task<IActionResult> SelectCinema(string name, int? id)
@@ -29,7 +37,7 @@ namespace Cinemagic.Controllers
             return RedirectToAction("Index", "Home");
         }
 
-        public async Task<IActionResult> Index(DateTime? date, string format, string search, int? cinemaId)
+        public async Task<IActionResult> Index(DateTime? date, string? format, string? search, int? cinemaId, string? sortBy)
         {
             if (!cinemaId.HasValue)
             {
@@ -52,31 +60,72 @@ namespace Cinemagic.Controllers
 
             var targetDate = date?.Date ?? DateTime.Today;
 
+            var hasAnyOnTargetDate = await _context.Screenings
+                .AnyAsync(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate);
+
+            if (!hasAnyOnTargetDate && !date.HasValue)
+            {
+                var nextScreeningDate = await _context.Screenings
+                    .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date >= DateTime.Today)
+                    .OrderBy(s => s.StartTime)
+                    .Select(s => (DateTime?)s.StartTime.Date)
+                    .FirstOrDefaultAsync();
+
+                if (nextScreeningDate.HasValue)
+                {
+                    targetDate = nextScreeningDate.Value;
+                }
+                else
+                {
+                    var fallbackDate = await _context.Screenings
+                        .Where(s => s.CinemaId == cinemaId.Value)
+                        .OrderByDescending(s => s.StartTime)
+                        .Select(s => (DateTime?)s.StartTime.Date)
+                        .FirstOrDefaultAsync();
+
+                    if (fallbackDate.HasValue)
+                    {
+                        targetDate = fallbackDate.Value;
+                    }
+                }
+            }
+
             var query = _context.Screenings
                 .Include(s => s.Product)
-                    .ThenInclude(p => p.FilmDetails)
-                        .ThenInclude(fd => fd.FilmGenres)
-                            .ThenInclude(fg => fg.Genre)
+                    .ThenInclude(p => p!.FilmDetails)
+                        .ThenInclude(fd => fd!.FilmGenres)
+                            .ThenInclude(fg => fg!.Genre)
                 .Include(s => s.Cinema)
                 .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate);
 
-            if (!string.IsNullOrEmpty(format))
+            if (!string.IsNullOrWhiteSpace(format))
             {
                 query = query.Where(s => s.Format == format);
             }
 
-            if (!string.IsNullOrEmpty(search))
+            if (!string.IsNullOrWhiteSpace(search))
             {
-                query = query.Where(s => s.Product.Title.Contains(search));
+                query = query.Where(s => s.Product != null && s.Product.Title.Contains(search));
             }
 
-            var screeningsList = await query.OrderBy(s => s.StartTime).ToListAsync();
+            query = sortBy switch
+            {
+                "time_desc" => query.OrderByDescending(s => s.StartTime).ThenBy(s => s.Id),
+                "price_asc" => query.OrderBy(s => s.Price).ThenBy(s => s.StartTime),
+                "price_desc" => query.OrderByDescending(s => s.Price).ThenBy(s => s.StartTime),
+                "title_asc" => query.OrderBy(s => s.Product!.Title).ThenBy(s => s.StartTime),
+                _ => query.OrderBy(s => s.StartTime).ThenBy(s => s.Id)
+            };
+
+            var screeningsList = await query.ToListAsync();
 
             var formats = await _context.Screenings
                 .Where(s => s.CinemaId == cinemaId.Value)
                 .Select(s => s.Format)
                 .Distinct()
                 .ToListAsync();
+
+            ViewData["SortBy"] = sortBy ?? string.Empty;
 
             var viewModel = new FilmIndexViewModel
             {
@@ -86,6 +135,68 @@ namespace Cinemagic.Controllers
                 SelectedFormat = format,
                 SearchQuery = search,
                 AvailableFormats = formats
+            };
+
+            return View(viewModel);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            var film = await _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.FilmDetails)
+                    .ThenInclude(fd => fd!.FilmGenres)
+                        .ThenInclude(fg => fg!.Genre)
+                .Include(p => p.FilmDetails)
+                    .ThenInclude(fd => fd!.Directors)
+                        .ThenInclude(d => d!.Person)
+                .Include(p => p.FilmDetails)
+                    .ThenInclude(fd => fd!.CastMembers)
+                        .ThenInclude(cm => cm!.Person)
+                .FirstOrDefaultAsync(p => p.Id == id && p.FilmDetails != null);
+
+            if (film == null)
+                return NotFound();
+
+            var selectedCinemaId = HttpContext.Session.GetInt32("SelectedCinemaId");
+            var rangeStart = DateTime.Now;
+            var rangeEndExclusive = DateTime.Today.AddDays(7);
+
+            var screeningsQuery = _context.Screenings
+                .Include(s => s.Cinema)
+                .Where(s => s.ProductId == film.Id
+                            && s.StartTime >= rangeStart
+                            && s.StartTime < rangeEndExclusive);
+
+            if (selectedCinemaId.HasValue)
+            {
+                screeningsQuery = screeningsQuery.Where(s => s.CinemaId == selectedCinemaId.Value);
+            }
+
+            var screenings = await screeningsQuery
+                .OrderBy(s => s.StartTime)
+                .ToListAsync();
+
+            if (screenings.Count == 0 && selectedCinemaId.HasValue)
+            {
+                screenings = await _context.Screenings
+                    .Include(s => s.Cinema)
+                    .Where(s => s.ProductId == film.Id
+                                && s.StartTime >= rangeStart
+                                && s.StartTime < rangeEndExclusive)
+                    .OrderBy(s => s.StartTime)
+                    .ToListAsync();
+            }
+
+            var similarFilms = await _recommendations.GetSimilarFilmsAsync(film.Id, count: 4);
+
+            var viewModel = new FilmDetailsViewModel
+            {
+                Film = film,
+                Screenings = screenings,
+                SimilarFilms = similarFilms,
+                SelectedCinemaId = selectedCinemaId
             };
 
             return View(viewModel);

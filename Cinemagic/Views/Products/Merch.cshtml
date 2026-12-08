@@ -2,42 +2,70 @@
 
 @{
     ViewData["Title"] = "Merch";
+    var wishlistIds = ViewData["WishlistIds"] as HashSet<int> ?? new HashSet<int>();
+    var currentSortBy = ViewData["SortBy"]?.ToString()
+        ?? Context.Request.Query["sortBy"].ToString();
+    var minPriceVal = ViewData["MinPrice"]?.ToString()
+        ?? Context.Request.Query["minPrice"].ToString();
+    var maxPriceVal = ViewData["MaxPrice"]?.ToString()
+        ?? Context.Request.Query["maxPrice"].ToString();
+    var inStockVal = ViewData["InStockOnly"] is bool b
+        ? b
+        : Context.Request.Query["inStockOnly"] == "true";
+    var selectedCategories = ViewData["CurrentCategories"] as List<string>
+        ?? Context.Request.Query["categories"].Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).ToList();
+    bool hasAnyCategoryQuery = Context.Request.Query.ContainsKey("categories") || selectedCategories.Any();
 }
 
-<div class="container py-5">
+<div class="container py-4 py-md-5">
     <!-- Titlu și descriere -->
-    <div class="mb-5">
+    <div class="mb-4 mb-md-5">
         <h1 class="text-light fw-bold mb-2">MERCHANDISE</h1>
-        <p class="text-muted small text-gold">Posters, mugs, bags, and exclusive cinema collectibles.</p>
+        <p class="text-muted-custom small mb-0">Posters, mugs, bags, and exclusive cinema collectibles.</p>
     </div>
 
     <div class="row">
         <!-- Sidebar Filtre (Stânga) -->
         <div class="col-lg-3 mb-4">
-            <div class="p-4 rounded bg-card border border-secondary">
+            <div class="p-4 rounded panel-box border border-secondary">
                 <h5 class="text-gold mb-3 fw-bold" style="font-size: 0.9rem; letter-spacing: 1px;">FILTERS</h5>
 
-                <form method="get" asp-action="Merch">
+                <form method="get" asp-action="Merch" id="merchFilterForm">
                     <!-- Filtru Categorii Multiple -->
                     <div class="mb-4">
                         <label class="form-label text-light small fw-bold">Categories</label>
 
                         <div class="form-check">
-                            <input class="form-check-input bg-dark border-secondary" type="checkbox" name="categories" value="Movie Tickets" id="catMovies" @(Context.Request.Query["categories"].Contains("Movie Tickets") ? "checked" : "")>
+                            <input class="form-check-input bg-dark border-secondary"
+                                   type="checkbox"
+                                   name="categories"
+                                   value="Movie Tickets"
+                                   id="catMovies"
+                            @(selectedCategories.Contains("Movie Tickets") ? "checked" : "")>
                             <label class="form-check-label text-light small" for="catMovies">
                                 Movie Tickets
                             </label>
                         </div>
 
                         <div class="form-check">
-                            <input class="form-check-input bg-dark border-secondary" type="checkbox" name="categories" value="Snacks & Gift Cards" id="catSnacks" @(Context.Request.Query["categories"].Contains("Snacks & Gift Cards") ? "checked" : "")>
+                            <input class="form-check-input bg-dark border-secondary"
+                                   type="checkbox"
+                                   name="categories"
+                                   value="Snacks & Gift Cards"
+                                   id="catSnacks"
+                            @(selectedCategories.Contains("Snacks & Gift Cards") ? "checked" : "")>
                             <label class="form-check-label text-light small" for="catSnacks">
                                 Snacks & Drinks
                             </label>
                         </div>
 
                         <div class="form-check">
-                            <input class="form-check-input bg-dark border-secondary" type="checkbox" name="categories" value="Merch" id="catMerch" @(Context.Request.Query["categories"].Count == 0 || Context.Request.Query["categories"].Contains("Merch") ? "checked" : "")>
+                            <input class="form-check-input bg-dark border-secondary"
+                                   type="checkbox"
+                                   name="categories"
+                                   value="Merch"
+                                   id="catMerch"
+                            @(!hasAnyCategoryQuery || selectedCategories.Contains("Merch") ? "checked" : "")>
                             <label class="form-check-label text-light small" for="catMerch">
                                 Merch
                             </label>
@@ -48,58 +76,110 @@
                     <div class="mb-4">
                         <label class="form-label text-light small fw-bold">Price (RON)</label>
                         <div class="d-flex gap-2">
-                            <input type="number" name="minPrice" value="@Context.Request.Query["minPrice"]" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Min">
-                            <input type="number" name="maxPrice" value="@Context.Request.Query["maxPrice"]" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Max">
+                            <input type="number"
+                                   step="0.01"
+                                   min="0"
+                                   inputmode="decimal"
+                                   name="minPrice"
+                                   value="@minPriceVal"
+                                   class="form-control form-control-sm price-input"
+                                   placeholder="Min">
+                            <input type="number"
+                                   step="0.01"
+                                   min="0"
+                                   inputmode="decimal"
+                                   name="maxPrice"
+                                   value="@maxPriceVal"
+                                   class="form-control form-control-sm price-input"
+                                   placeholder="Max">
                         </div>
+                    </div>
+
+                    <!-- Sortare (Preț & Dată) -->
+                    <div class="mb-4">
+                        <label for="sortByMerch" class="form-label text-light small fw-bold">Sort by</label>
+                        <select id="sortByMerch"
+                                name="sortBy"
+                                class="form-select form-select-sm"
+                                onchange="submitCleanForm(this.form)">
+                            <option value="" selected="@(string.IsNullOrEmpty(currentSortBy))">Default</option>
+                            <option value="price_asc" selected="@(currentSortBy == "price_asc")">Price: Low to High</option>
+                            <option value="price_desc" selected="@(currentSortBy == "price_desc")">Price: High to Low</option>
+                            <option value="date_desc" selected="@(currentSortBy == "date_desc")">Newest first</option>
+                            <option value="date_asc" selected="@(currentSortBy == "date_asc")">Oldest first</option>
+                        </select>
                     </div>
 
                     <!-- Filtru Disponibilitate -->
                     <div class="mb-4">
                         <label class="form-label text-light small fw-bold">Availability</label>
                         <div class="form-check">
-                            <input class="form-check-input bg-dark border-secondary" type="checkbox" name="inStockOnly" value="true" id="inStock" @(Context.Request.Query["inStockOnly"] == "true" ? "checked" : "")>
+                            <input class="form-check-input bg-dark border-secondary"
+                                   type="checkbox"
+                                   name="inStockOnly"
+                                   value="true"
+                                   id="inStock"
+                            @(inStockVal ? "checked" : "")>
                             <label class="form-check-label text-light small" for="inStock">
                                 In stock only
                             </label>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-gold btn-sm w-100 text-dark fw-bold">Apply Filters</button>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-gold btn-sm text-dark fw-bold">Apply Filters</button>
+                        <a asp-action="Merch" class="btn btn-outline-gold btn-sm">Reset</a>
+                    </div>
                 </form>
             </div>
-        </div> <!-- Aici închidem corect coloana de stânga col-lg-3 -->
+        </div>
+
         <!-- Grila de Produse (Dreapta) -->
         <div class="col-lg-9">
             @if (!Model.Any())
             {
-                <div class="text-center py-5 text-muted">
-                    <p>No merchandise available matching your criteria.</p>
+                <div class="text-center py-5 text-muted-custom panel-box">
+                    <p class="mb-0">No merchandise available matching your criteria.</p>
                 </div>
             }
             else
             {
-                <div class="row row-cols-1 row-cols-md-4 g-4">
+                <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3 g-md-4">
                     @foreach (var item in Model)
                     {
+                        var isInWishlist = wishlistIds.Contains(item.Id);
+
                         <div class="col">
-                            <div class="card h-100 bg-card border border-secondary rounded overflow-hidden shadow-sm">
-                                <!-- Imagine produs -->
-                                <div class="bg-dark text-center position-relative" style="height: 220px;">
+                            <div class="card h-100 border border-secondary rounded overflow-hidden shadow-sm">
+                                <!-- Imagine produs + Buton Wishlist -->
+                                <div class="text-center position-relative" style="height: 200px; background-color: var(--bg-input);">
                                     @if (!string.IsNullOrEmpty(item.ImageUrl))
                                     {
                                         <img src="@item.ImageUrl" alt="@item.Title" class="w-100 h-100 object-fit-cover">
                                     }
                                     else
                                     {
-                                        <div class="d-flex align-items-center justify-content-center h-100 text-muted">
+                                        <div class="d-flex align-items-center justify-content-center h-100 text-muted-custom">
                                             <span>+</span>
                                         </div>
                                     }
+
+                                    <form asp-controller="Wishlist" asp-action="Toggle" method="post" class="position-absolute top-0 end-0 m-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="productId" value="@item.Id" />
+                                        <button type="submit"
+                                                class="btn btn-sm @(isInWishlist ? "btn-gold text-dark" : "btn-dark text-gold border-gold-custom") rounded-circle d-flex align-items-center justify-content-center shadow"
+                                                style="width: 34px; height: 34px; font-size: 1rem;"
+                                                title="@(isInWishlist ? "Remove from wishlist" : "Add to wishlist")"
+                                                aria-label="@(isInWishlist ? "Remove from wishlist" : "Add to wishlist")">
+                                            @(isInWishlist ? "\u2665" : "\u2661")
+                                        </button>
+                                    </form>
                                 </div>
 
                                 <!-- Detalii produs -->
                                 <div class="card-body d-flex flex-column p-3">
-                                    <span class="text-muted" style="font-size: 0.75rem; text-transform: uppercase;">@item.Category.Name</span>
+                                    <span class="text-muted-custom" style="font-size: 0.72rem; text-transform: uppercase;">@item.Category?.Name</span>
                                     <h6 class="text-light fw-bold mt-1 mb-2" style="font-size: 0.9rem;">@item.Title</h6>
                                     <div class="text-gold fw-bold mb-3" style="font-size: 0.95rem;">
                                         @item.Price.ToString("0.00") RON
@@ -107,6 +187,7 @@
 
                                     <!-- Buton Add to Cart -->
                                     <form asp-controller="Cart" asp-action="Add" method="post" class="mt-auto">
+                                        @Html.AntiForgeryToken()
                                         <input type="hidden" name="productId" value="@item.Id" />
                                         <button type="submit" class="btn btn-outline-gold btn-sm w-100" style="font-size: 0.8rem;">
                                             Add to Cart
@@ -119,5 +200,53 @@
                 </div>
             }
         </div>
-    </div> 
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.price-input').forEach(input => {
+            input.addEventListener('keydown', function (e) {
+                if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                    e.preventDefault();
+                }
+            });
+
+            input.addEventListener('input', function () {
+                if (this.value.includes('-')) {
+                    this.value = this.value.replace(/-/g, '');
+                }
+                const num = parseFloat(this.value);
+                if (!Number.isNaN(num) && num < 0) {
+                    this.value = '0';
+                }
+            });
+        });
+
+        function submitCleanForm(form) {
+            const params = new URLSearchParams();
+            const formData = new FormData(form);
+
+            for (const [key, value] of formData.entries()) {
+                let cleanVal = value !== null ? value.toString().trim() : '';
+                if (cleanVal === '') continue;
+
+                if (key === 'minPrice' || key === 'maxPrice') {
+                    const num = parseFloat(cleanVal);
+                    if (Number.isNaN(num) || num < 0) continue;
+                }
+
+                params.append(key, cleanVal);
+            }
+
+            const query = params.toString();
+            const baseUrl = form.action || window.location.pathname;
+            window.location.href = query ? `${baseUrl}?${query}` : baseUrl;
+        }
+
+        document.getElementById('merchFilterForm')?.addEventListener('submit', function (e) {
+            e.preventDefault();
+            submitCleanForm(this);
+        });
+    </script>
+}
