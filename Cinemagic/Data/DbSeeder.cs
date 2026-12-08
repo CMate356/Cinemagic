@@ -6,7 +6,7 @@ namespace Cinemagic.Data
     public static class DbSeeder
     {
         private sealed record FilmSeed(string Title, string Description, int Minutes, DateTime Release,
-            string Rating, string[] Genres, string Director, string[] Cast, decimal Price, string ImageURL);
+            string Rating, string[] Genres, string[] Cast, decimal Price, string ImageURL);
 
         public static void Seed(ApplicationDbContext db)
         {
@@ -23,25 +23,46 @@ namespace Cinemagic.Data
             var genreNames = new[] { "Thriller", "Mystery", "Drama", "Adventure", "Sci-Fi", "Action", "Comedy", "Romance", "Family", "Horror", "Animation" };
             var genres = genreNames.Select(n => new Genre { Name = n }).ToDictionary(g => g.Name);
 
-            // People
-            var people = new[] { "Ilinca Ardeleanu", "Matei Corbea", "Sofia Lazarescu", "Darius Vlaicu",
-                                 "Anca Dobrescu", "Victor Nanu", "Larisa Preda", "Cosmin Ghergut",
-                                 "Medeea Stoenescu", "Rares Toma", "Ioana Balan", "Adrian Mocanu",
-                                 "Teodora Rusu", "Gabriel Enache", "Alina Ciobanu", "Paul Dragoi" }
-                .Select(n => new Person { FullName = n }).ToDictionary(p => p.FullName);
+            // People (regizorii existenți + actorii reali, verificați pentru fiecare film)
+            var people = new[]
+                {
+                    // Regizori (existenți)
+                    "Ilinca Ardeleanu", "Matei Corbea", "Sofia Lazarescu", "Darius Vlaicu",
+                    // Baiat de Milioane
+                    "Mircea Bravo", "Adonis Tanța", "Adrian Cucu", "Cătălin Herlo", "Crina Dumitrașcu",
+                    // Other Mommy
+                    "Jessica Chastain", "Jay Duplass", "Arabella Olivia Clark", "Dichen Lachman", "Karen Allen",
+                    // Clayface
+                    "Tom Rhys Harries", "Naomi Ackie", "Max Minghella", "Eddie Marsan", "David Dencik",
+                    // Nightborn
+                    "Seidi Haarla", "Rupert Grint", "Pamela Tola", "Pirkko Saisio",
+                    // Craciun Amar
+                    "Bárbara Lennie", "Leonardo Sbaraglia", "Aitana Sánchez-Gijón", "Victoria Luengo", "Milena Smit", "Quim Gutiérrez",
+                    // Primetime
+                    "Bartosz Bielenia", "Magdalena Popławska", "Andrzej Kłak", "Monika Frajczyk",
+                    // Ratiune si Simtire
+                    "Daisy Edgar-Jones", "Esmé Creed-Miles", "George MacKay", "Caitríona Balfe", "Frank Dillane", "Fiona Shaw",
+                    // Forgotten Island (voci)
+                    "H.E.R.", "Liza Soberano", "Lea Salonga", "Dave Franco", "Jenny Slate", "Manny Jacinto",
+                    // Delta Salbatica (naratoare)
+                    "Medeea Marinescu"
+                }
+                .Distinct()
+                .Select(n => new Person { FullName = n })
+                .ToDictionary(p => p.FullName);
 
             // Movie Catalog
             var films = new[]
             {
-                new FilmSeed("Baiat de Milioane", "A comedy full of twists and hearty humor.", 100, new DateTime(2026, 2, 13), "AP-12", new[] { "Comedy" }, "Ilinca Ardeleanu", new[] { "Anca Dobrescu", "Victor Nanu", "Larisa Preda" }, 34.90m, "/images/Baiat_de_milioane.jpg"),
-                new FilmSeed("Other Mommy", "A dark psychological thriller that tests the limits of your courage.", 93, new DateTime(2025, 11, 21), "N-15", new[] { "Horror", "Thriller" }, "Matei Corbea", new[] { "Cosmin Ghergut", "Medeea Stoenescu", "Rares Toma" }, 32.90m, "/images/Cealalta_Mama.jpg"),
-                new FilmSeed("Clayface", "Intense action and mystery in an unforgiving metropolis.", 105, new DateTime(2026, 3, 27), "N-15", new[] { "Action", "Horror", "Thriller" }, "Darius Vlaicu", new[] { "Ioana Balan", "Adrian Mocanu", "Victor Nanu" }, 36.90m, "/images/Clayface.jpg"),
-                new FilmSeed("Nightborn", "A mysterious drama about old secrets and shadows from the past.", 92, new DateTime(2026, 1, 9), "IM-18", new[] { "Drama", "Horror" }, "Sofia Lazarescu", new[] { "Teodora Rusu", "Gabriel Enache", "Anca Dobrescu" }, 29.90m, "/images/Copilul_Noptii.jpg"),
-                new FilmSeed("Craciun Amar", "A touching drama about family, choices, and forgiveness.", 111, new DateTime(2025, 10, 17), "AP-12", new[] { "Drama" }, "Matei Corbea", new[] { "Alina Ciobanu", "Paul Dragoi", "Larisa Preda" }, 29.90m, "/images/Craciun_Amar.jpg"),
-                new FilmSeed("Primetime", "A captivating dive into the backstage of mass media and justice.", 110, new DateTime(2026, 4, 10), "N-15", new[] { "Action", "Drama" }, "Sofia Lazarescu", new[] { "Gabriel Enache", "Medeea Stoenescu", "Rares Toma" }, 27.90m, "/images/Primetime.jpg"),
-                new FilmSeed("Ratiune si Simtire", "A classic tale of love and drama in a spectacular setting.", 131, new DateTime(2026, 3, 6), "AP-12", new[] { "Drama", "Romance" }, "Ilinca Ardeleanu", new[] { "Larisa Preda", "Cosmin Ghergut", "Alina Ciobanu" }, 34.90m, "/images/Ratiune_si_Simtire.jpg"),
-                new FilmSeed("Forgotten Island", "An unforgettable animated adventure for all kids and the whole family.", 109, new DateTime(2026, 2, 20), "AG", new[] { "Animation", "Family", "Adventure" }, "Darius Vlaicu", new[] { "Ioana Balan", "Paul Dragoi", "Teodora Rusu" }, 27.90m, "/images/Insula_Pierduta.jpg"),
-                new FilmSeed("Delta Salbatica", "A fascinating documentary about the nature and wildlife of the Danube Delta.", 105, new DateTime(2026, 5, 12), "AG", new[] { "Adventure", "Family" }, "Darius Vlaicu", new[] { "Victor Nanu", "Ioana Balan", "Rares Toma" }, 28.90m, "/images/Delta_Salbatica.jpg")
+                new FilmSeed("Baiat de Milioane", "A comedy full of twists and hearty humor.", 100, new DateTime(2026, 2, 13), "AP-12", new[] { "Comedy" }, new[] { "Mircea Bravo", "Adonis Tanța", "Adrian Cucu", "Cătălin Herlo", "Crina Dumitrașcu" }, 34.90m, "/images/Baiat_de_milioane.jpg"),
+                new FilmSeed("Other Mommy", "A dark psychological thriller that tests the limits of your courage.", 93, new DateTime(2025, 11, 21), "N-15", new[] { "Horror", "Thriller" }, new[] { "Jessica Chastain", "Jay Duplass", "Arabella Olivia Clark", "Dichen Lachman", "Karen Allen" }, 32.90m, "/images/Cealalta_Mama.jpg"),
+                new FilmSeed("Clayface", "Intense action and mystery in an unforgiving metropolis.", 105, new DateTime(2026, 3, 27), "N-15", new[] { "Action", "Horror", "Thriller" }, new[] { "Tom Rhys Harries", "Naomi Ackie", "Max Minghella", "Eddie Marsan", "David Dencik" }, 36.90m, "/images/Clayface.jpg"),
+                new FilmSeed("Nightborn", "A mysterious drama about old secrets and shadows from the past.", 92, new DateTime(2026, 1, 9), "IM-18", new[] { "Drama", "Horror" }, new[] { "Seidi Haarla", "Rupert Grint", "Pamela Tola", "Pirkko Saisio" }, 29.90m, "/images/Copilul_Noptii.jpg"),
+                new FilmSeed("Craciun Amar", "A touching drama about family, choices, and forgiveness.", 111, new DateTime(2025, 10, 17), "AP-12", new[] { "Drama" }, new[] { "Bárbara Lennie", "Leonardo Sbaraglia", "Aitana Sánchez-Gijón", "Victoria Luengo", "Milena Smit", "Quim Gutiérrez" }, 29.90m, "/images/Craciun_Amar.jpg"),
+                new FilmSeed("Primetime", "A captivating dive into the backstage of mass media and justice.", 110, new DateTime(2026, 4, 10), "N-15", new[] { "Action", "Drama" }, new[] { "Bartosz Bielenia", "Magdalena Popławska", "Andrzej Kłak", "Monika Frajczyk" }, 27.90m, "/images/Primetime.jpg"),
+                new FilmSeed("Ratiune si Simtire", "A classic tale of love and drama in a spectacular setting.", 131, new DateTime(2026, 3, 6), "AP-12", new[] { "Drama", "Romance" }, new[] { "Daisy Edgar-Jones", "Esmé Creed-Miles", "George MacKay", "Caitríona Balfe", "Frank Dillane", "Fiona Shaw" }, 34.90m, "/images/Ratiune_si_Simtire.jpg"),
+                new FilmSeed("Forgotten Island", "An unforgettable animated adventure for all kids and the whole family.", 109, new DateTime(2026, 2, 20), "AG", new[] { "Animation", "Family", "Adventure" }, new[] { "H.E.R.", "Liza Soberano", "Lea Salonga", "Dave Franco", "Jenny Slate", "Manny Jacinto" }, 27.90m, "/images/Insula_Pierduta.jpg"),
+                new FilmSeed("Delta Salbatica", "A fascinating documentary about the nature and wildlife of the Danube Delta.", 105, new DateTime(2026, 5, 12), "AG", new[] { "Adventure", "Family" }, new[] { "Medeea Marinescu" }, 28.90m, "/images/Delta_Salbatica.jpg")
             };
 
             var filmProducts = new List<Product>();
@@ -59,7 +80,6 @@ namespace Cinemagic.Data
                     details.FilmGenres.Add(new FilmGenre { Genre = genres[g] });
                 for (int i = 0; i < f.Cast.Length; i++)
                     details.CastMembers.Add(new FilmCast { Person = people[f.Cast[i]], BillingOrder = i + 1 });
-                details.Directors.Add(new FilmDirector { Person = people[f.Director] });
 
                 filmProducts.Add(new Product
                 {

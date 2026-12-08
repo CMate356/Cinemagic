@@ -80,12 +80,27 @@
                         <div class="row align-items-center">
                             <!-- Poster film -->
                             <div class="col-md-2 text-center mb-3 mb-md-0">
-                                <img src="@film.ImageUrl" alt="@film.Title" class="img-fluid rounded border border-secondary" style="max-height: 180px; object-fit: cover;" />
+                                <a asp-controller="Films"
+                                   asp-action="Details"
+                                   asp-route-id="@film.Id"
+                                   class="d-inline-block text-decoration-none">
+                                    <img src="@film.ImageUrl"
+                                         alt="@film.Title"
+                                         class="img-fluid rounded border border-secondary"
+                                         style="max-height: 180px; object-fit: cover;" />
+                                </a>
                             </div>
 
                             <!-- Detalii film -->
                             <div class="col-md-7">
-                                <h2 class="h4 text-light font-serif mb-2">@film.Title</h2>
+                                <h2 class="h4 text-light font-serif mb-2">
+                                    <a asp-controller="Films"
+                                       asp-action="Details"
+                                       asp-route-id="@film.Id"
+                                       class="text-light text-decoration-none">
+                                        @film.Title
+                                    </a>
+                                </h2>
                                 <div class="d-flex align-items-center gap-2 mb-3">
                                     @if (details != null)
                                     {

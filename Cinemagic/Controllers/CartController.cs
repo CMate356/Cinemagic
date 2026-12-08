@@ -12,7 +12,8 @@ namespace Cinemagic.Controllers
     [Authorize]
     public class CartController(
         ApplicationDbContext context,
-        SeatReservationService seatReservation) : Controller
+        SeatReservationService seatReservation,
+        IRecommendationService recommendations) : Controller
     {
         private int GetCurrentUserId()
         {
@@ -97,9 +98,11 @@ namespace Cinemagic.Controllers
 
             decimal grandTotal = cart.CartItems.Sum(item => GetItemUnitPrice(item) * item.Quantity);
             var seatsMap = LoadScreeningSeatsMap(cart.Id);
+            var recommendedProducts = await recommendations.GetPersonalizedRecommendationsAsync(userId, count: 4);
 
             ViewData["GrandTotal"] = grandTotal;
             ViewData["SelectedSeatsByScreening"] = seatsMap;
+            ViewData["RecommendedProducts"] = recommendedProducts;
             return View(cart.CartItems);
         }
 

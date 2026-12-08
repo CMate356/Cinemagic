@@ -10,11 +10,16 @@ namespace Cinemagic.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IScreeningScheduleService _scheduleService;
+        private readonly IRecommendationService _recommendations;
 
-        public FilmsController(ApplicationDbContext context, IScreeningScheduleService scheduleService)
+        public FilmsController(
+            ApplicationDbContext context,
+            IScreeningScheduleService scheduleService,
+            IRecommendationService recommendations)
         {
             _context = context;
             _scheduleService = scheduleService;
+            _recommendations = recommendations;
         }
 
         public async Task<IActionResult> SelectCinema(string name, int? id)
@@ -125,5 +130,66 @@ namespace Cinemagic.Controllers
 
             return View(viewModel);
         }
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            var film = await _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.FilmDetails)
+                    .ThenInclude(fd => fd!.FilmGenres)
+                        .ThenInclude(fg => fg.Genre)
+                .Include(p => p.FilmDetails)
+                    .ThenInclude(fd => fd!.Directors)
+                        .ThenInclude(d => d.Person)
+                .Include(p => p.FilmDetails)
+                    .ThenInclude(fd => fd!.CastMembers)
+                        .ThenInclude(cm => cm.Person)
+                .FirstOrDefaultAsync(p => p.Id == id && p.FilmDetails != null);
+
+            if (film == null)
+                return NotFound();
+
+            var selectedCinemaId = HttpContext.Session.GetInt32("SelectedCinemaId");
+            var rangeStart = DateTime.Now;
+            var rangeEndExclusive = DateTime.Today.AddDays(7);
+
+            var screeningsQuery = _context.Screenings
+                .Include(s => s.Cinema)
+                .Where(s => s.ProductId == film.Id
+                            && s.StartTime >= rangeStart
+                            && s.StartTime < rangeEndExclusive);
+
+            if (selectedCinemaId.HasValue)
+            {
+                screeningsQuery = screeningsQuery.Where(s => s.CinemaId == selectedCinemaId.Value);
+            }
+
+            var screenings = await screeningsQuery
+                .OrderBy(s => s.StartTime)
+                .ToListAsync();
+
+            if (screenings.Count == 0 && selectedCinemaId.HasValue)
+            {
+                screenings = await _context.Screenings
+                    .Include(s => s.Cinema)
+                    .Where(s => s.ProductId == film.Id
+                                && s.StartTime >= rangeStart
+                                && s.StartTime < rangeEndExclusive)
+                    .OrderBy(s => s.StartTime)
+                    .ToListAsync();
+            }
+
+            var similarFilms = await _recommendations.GetSimilarFilmsAsync(film.Id, count: 4);
+
+            var viewModel = new FilmDetailsViewModel
+            {
+                Film = film,
+                Screenings = screenings,
+                SimilarFilms = similarFilms,
+                SelectedCinemaId = selectedCinemaId
+            };
+
+            return View(viewModel);
+        }
     }
-}
+    }

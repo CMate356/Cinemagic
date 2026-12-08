@@ -5,6 +5,9 @@
     decimal grandTotal = ViewData["GrandTotal"] != null ? (decimal)ViewData["GrandTotal"] : 0m;
     var seatsByScreening = ViewData["SelectedSeatsByScreening"] as Dictionary<int, string>
         ?? new Dictionary<int, string>();
+    var recommendedProducts = ViewData["RecommendedProducts"] as IEnumerable<Cinemagic.Models.Product>
+        ?? Enumerable.Empty<Cinemagic.Models.Product>();
+    var hasRecommendations = recommendedProducts.Any();
     var itemsList = Model?.ToList() ?? new List<Cinemagic.Models.CartItem>();
     var totalUnits = itemsList.Sum(i => i.Quantity);
 }
@@ -24,7 +27,7 @@
 
     @if (!itemsList.Any())
     {
-        <div class="text-center py-5 bg-card border border-secondary rounded p-5">
+        <div class="text-center py-5 panel-box p-5">
             <h4 class="text-gold fw-semibold mb-3">Your cart is empty.</h4>
             <div class="d-flex justify-content-center gap-2 flex-wrap">
                 <a asp-controller="Films" asp-action="Index" class="btn btn-gold btn-sm px-4 fw-bold text-dark">Browse Movies</a>
@@ -35,7 +38,7 @@
     }
     else
     {
-        <div class="bg-card border border-secondary rounded p-3 p-md-4 mb-4">
+        <div class="panel-box p-3 p-md-4 mb-4">
             @foreach (var item in itemsList)
             {
                 var isScreening = item.Screening != null;
@@ -55,7 +58,8 @@
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom border-secondary py-3">
                     <!-- Image + Title -->
                     <div class="d-flex align-items-center gap-3">
-                        <div class="bg-dark rounded overflow-hidden flex-shrink-0 border border-secondary" style="width: 72px; height: 72px;">
+                        <div class="rounded overflow-hidden flex-shrink-0"
+                             style="width: 72px; height: 72px; background-color: var(--bg-input); border: 1px solid var(--border-color);">
                             @if (!string.IsNullOrEmpty(imageUrl))
                             {
                                 <img src="@imageUrl" alt="@title" class="w-100 h-100 object-fit-cover" />
@@ -95,7 +99,8 @@
                         }
                         else
                         {
-                            <div class="d-inline-flex align-items-center bg-dark border border-secondary rounded p-1">
+                            <div class="d-inline-flex align-items-center rounded p-1"
+                                 style="background-color: var(--bg-input); border: 1px solid var(--border-color);">
                                 <!-- Minus Button (-) -->
                                 <form asp-action="Update" method="post" class="m-0">
                                     <input type="hidden" name="id" value="@item.Id" />
@@ -140,7 +145,8 @@
         </div>
 
         <!-- Bottom Total Bar -->
-        <div class="bg-card border border-gold-custom rounded p-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+        <div class="panel-box p-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+             style="border-color: var(--border-gold);">
             <div>
                 <span class="text-gold small fw-semibold d-block">
                     Total items: <strong class="text-light">@totalUnits</strong>
@@ -155,10 +161,108 @@
                 <a asp-controller="Products" asp-action="Snacks" class="btn btn-outline-gold btn-sm px-3 py-2">
                     Continue shopping
                 </a>
-                <button type="button" class="btn btn-gold btn-sm px-4 py-2 fw-bold text-dark">
-                    Checkout
-                </button>
+                @if (hasRecommendations)
+                {
+                    <button type="button"
+                            class="btn btn-gold btn-sm px-4 py-2 fw-bold text-dark"
+                            data-bs-toggle="modal"
+                            data-bs-target="#checkoutRecommendationsModal">
+                        Checkout
+                    </button>
+                }
+                else
+                {
+                    <a asp-controller="Checkout"
+                       asp-action="Index"
+                       class="btn btn-gold btn-sm px-4 py-2 fw-bold text-dark">
+                        Checkout
+                    </a>
+                }
             </div>
         </div>
     }
 </div>
+
+@if (hasRecommendations && itemsList.Any())
+{
+    <div class="modal fade" id="checkoutRecommendationsModal" tabindex="-1" aria-labelledby="checkoutRecommendationsLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content text-light shadow-lg"
+                 style="background-color: var(--bg-card); border: 1px solid var(--border-gold); border-radius: 12px;">
+                <div class="modal-header" style="background-color: var(--bg-card); border-bottom: 1px solid var(--border-color);">
+                    <h5 class="modal-title text-gold fw-bold" id="checkoutRecommendationsLabel">
+                        You might also like...
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body" style="background-color: var(--bg-card);">
+                    <p class="text-muted-custom small mb-3">
+                        Add snacks, merch, or pick a screening before completing your order:
+                    </p>
+
+                    <div class="row g-3">
+                        @foreach (var rec in recommendedProducts)
+                        {
+                            var isFilm = rec.FilmDetails != null;
+                            <div class="col-sm-6 col-md-3">
+                                <div class="card h-100"
+                                     style="background-color: var(--bg-input); border: 1px solid var(--border-color);">
+                                    <div class="overflow-hidden"
+                                         style="height: 140px; background-color: var(--bg-main); border-bottom: 1px solid var(--border-color);">
+                                        @if (!string.IsNullOrWhiteSpace(rec.ImageUrl))
+                                        {
+                                            <img src="@rec.ImageUrl"
+                                                 alt="@rec.Title"
+                                                 class="w-100 h-100 object-fit-cover" />
+                                        }
+                                    </div>
+                                    <div class="card-body p-2 d-flex flex-column justify-content-between"
+                                         style="background-color: var(--bg-input);">
+                                        <div>
+                                            <div class="small fw-semibold text-light">@rec.Title</div>
+                                            <div class="text-gold small fw-bold mt-1">@rec.Price.ToString("0.00") RON</div>
+                                        </div>
+
+                                        @if (isFilm)
+                                        {
+                                            <a asp-controller="Films"
+                                               asp-action="Details"
+                                               asp-route-id="@rec.Id"
+                                               class="btn btn-outline-gold btn-sm w-100 mt-2">
+                                                Choose Screening
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <form asp-controller="Cart" asp-action="Add" method="post" class="mt-2">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="productId" value="@rec.Id" />
+                                                <input type="hidden" name="quantity" value="1" />
+                                                <button type="submit" class="btn btn-outline-gold btn-sm w-100">
+                                                    + Add
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-footer justify-content-between"
+                     style="background-color: var(--bg-card); border-top: 1px solid var(--border-color);">
+                    <button type="button" class="btn btn-outline-gold btn-sm px-3" data-bs-dismiss="modal">
+                        Back to Cart
+                    </button>
+                    <a asp-controller="Checkout"
+                       asp-action="Index"
+                       class="btn btn-gold btn-sm px-4 fw-bold text-dark">
+                        Continue to Checkout &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
