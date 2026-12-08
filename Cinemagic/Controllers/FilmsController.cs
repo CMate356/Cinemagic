@@ -37,7 +37,7 @@ namespace Cinemagic.Controllers
             return RedirectToAction("Index", "Home");
         }
 
-        public async Task<IActionResult> Index(DateTime? date, string format, string search, int? cinemaId)
+        public async Task<IActionResult> Index(DateTime? date, string? format, string? search, int? cinemaId, string? sortBy)
         {
             if (!cinemaId.HasValue)
             {
@@ -92,9 +92,9 @@ namespace Cinemagic.Controllers
 
             var query = _context.Screenings
                 .Include(s => s.Product)
-                    .ThenInclude(p => p.FilmDetails)
-                        .ThenInclude(fd => fd.FilmGenres)
-                            .ThenInclude(fg => fg.Genre)
+                    .ThenInclude(p => p!.FilmDetails)
+                        .ThenInclude(fd => fd!.FilmGenres)
+                            .ThenInclude(fg => fg!.Genre)
                 .Include(s => s.Cinema)
                 .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate);
 
@@ -105,18 +105,27 @@ namespace Cinemagic.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                query = query.Where(s => s.Product.Title.Contains(search));
+                query = query.Where(s => s.Product != null && s.Product.Title.Contains(search));
             }
 
-            var screeningsList = await query
-                .OrderBy(s => s.StartTime)
-                .ToListAsync();
+            query = sortBy switch
+            {
+                "time_desc" => query.OrderByDescending(s => s.StartTime).ThenBy(s => s.Id),
+                "price_asc" => query.OrderBy(s => s.Price).ThenBy(s => s.StartTime),
+                "price_desc" => query.OrderByDescending(s => s.Price).ThenBy(s => s.StartTime),
+                "title_asc" => query.OrderBy(s => s.Product!.Title).ThenBy(s => s.StartTime),
+                _ => query.OrderBy(s => s.StartTime).ThenBy(s => s.Id)
+            };
+
+            var screeningsList = await query.ToListAsync();
 
             var formats = await _context.Screenings
                 .Where(s => s.CinemaId == cinemaId.Value)
                 .Select(s => s.Format)
                 .Distinct()
                 .ToListAsync();
+
+            ViewData["SortBy"] = sortBy ?? string.Empty;
 
             var viewModel = new FilmIndexViewModel
             {
@@ -130,6 +139,7 @@ namespace Cinemagic.Controllers
 
             return View(viewModel);
         }
+
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
@@ -137,13 +147,13 @@ namespace Cinemagic.Controllers
                 .Include(p => p.Category)
                 .Include(p => p.FilmDetails)
                     .ThenInclude(fd => fd!.FilmGenres)
-                        .ThenInclude(fg => fg.Genre)
+                        .ThenInclude(fg => fg!.Genre)
                 .Include(p => p.FilmDetails)
                     .ThenInclude(fd => fd!.Directors)
-                        .ThenInclude(d => d.Person)
+                        .ThenInclude(d => d!.Person)
                 .Include(p => p.FilmDetails)
                     .ThenInclude(fd => fd!.CastMembers)
-                        .ThenInclude(cm => cm.Person)
+                        .ThenInclude(cm => cm!.Person)
                 .FirstOrDefaultAsync(p => p.Id == id && p.FilmDetails != null);
 
             if (film == null)
@@ -192,4 +202,4 @@ namespace Cinemagic.Controllers
             return View(viewModel);
         }
     }
-    }
+}
