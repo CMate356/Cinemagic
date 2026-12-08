@@ -1,0 +1,59 @@
+﻿@using Cinemagic.Services
+@model CheckoutSummaryViewModel
+@{
+    ViewData["Title"] = "Sumar comandă";
+}
+
+<h1 class="h3 mb-3" style="color:#d4af37;">Sumar comandă</h1>
+<partial name="_Steps" model="3" />
+
+<table class="table table-dark align-middle">
+    <thead>
+        <tr><th>Articol</th><th class="text-end">Cant.</th><th class="text-end">Preț</th><th class="text-end">Total</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr>
+                <td>
+                    @l.Title
+                    @if (l.Detail is not null)
+                    {
+                        <div class="small" style="opacity:.7;">@l.Detail</div>
+                    }
+                    @if (l.Seats is not null)
+                    {
+                        <div class="small" style="opacity:.7;">Locuri: @l.Seats</div>
+                    }
+                </td>
+                <td class="text-end">@l.Quantity</td>
+                <td class="text-end">@l.UnitPrice.ToString("0.00") RON</td>
+                <td class="text-end">@l.Total.ToString("0.00") RON</td>
+            </tr>
+        }
+    </tbody>
+    <tfoot>
+        <tr><td colspan="3" class="text-end">Subtotal</td><td class="text-end">@Model.Subtotal.ToString("0.00") RON</td></tr>
+        <tr><td colspan="3" class="text-end">Livrare: @Model.DeliveryName</td><td class="text-end">@Model.DeliveryCost.ToString("0.00") RON</td></tr>
+        @if (Model.DiscountAmount > 0)
+        {
+            <tr><td colspan="3" class="text-end">Reducere</td><td class="text-end">-@Model.DiscountAmount.ToString("0.00") RON</td></tr>
+        }
+        <tr style="color:#d4af37;font-weight:700;"><td colspan="3" class="text-end">Total de plată</td><td class="text-end">@Model.Total.ToString("0.00") RON</td></tr>
+    </tfoot>
+</table>
+
+<div class="mb-4 small">
+    <div>Email: @Model.ContactEmail · Telefon: @Model.Phone</div>
+    @if (Model.AddressText is not null)
+    {
+        <div>Adresă: @Model.AddressText</div>
+    }
+</div>
+
+<div class="d-flex gap-2">
+    <a asp-action="Delivery" class="btn btn-outline-light">Înapoi</a>
+    <form asp-action="Pay" method="post" class="d-inline">
+        <button type="submit" class="btn px-4" style="background-color:#d4af37;color:#000;font-weight:600;">Plătește cu cardul</button>
+    </form>
+</div>

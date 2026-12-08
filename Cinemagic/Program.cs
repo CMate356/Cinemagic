@@ -11,6 +11,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddScoped<ICinemaService, CinemaService>();
 builder.Services.AddScoped<IScreeningScheduleService, ScreeningScheduleService>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+builder.Services.AddScoped<CheckoutCartService>();
 builder.Services.AddSingleton<SeatReservationService>();
 
 
