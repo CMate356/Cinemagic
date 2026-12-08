@@ -1,0 +1,126 @@
+﻿@model IEnumerable<Cinemagic.Models.CartItem>
+
+@{
+    ViewData["Title"] = "Shopping Cart";
+    decimal grandTotal = ViewData["GrandTotal"] != null ? (decimal)ViewData["GrandTotal"] : 0m;
+    var itemsList = Model?.ToList() ?? new List<Cinemagic.Models.CartItem>();
+    var totalUnits = itemsList.Sum(i => i.Quantity);
+}
+
+<div class="container py-4">
+    <div class="mb-4">
+        <h1 class="text-light fw-bold mb-1">My Cart</h1>
+        <p class="text-gold small mb-0">Selected items and tickets for your order.</p>
+    </div>
+
+    @if (!itemsList.Any())
+    {
+        <div class="text-center py-5 bg-card border border-secondary rounded p-5">
+            <h4 class="text-muted mb-3">Your cart is empty.</h4>
+            <a asp-controller="Films" asp-action="Index" class="btn btn-gold btn-sm px-4 fw-bold">Browse Movies</a>
+        </div>
+    }
+    else
+    {
+        <div class="bg-card border border-secondary rounded p-3 p-md-4 mb-4">
+            @foreach (var item in itemsList)
+            {
+                var isScreening = item.Screening != null;
+                var title = isScreening
+                    ? (item.Screening!.Product?.Title ?? "Movie Ticket")
+                    : (item.Product?.Title ?? "Product");
+                var subtitle = isScreening
+                    ? $"{item.Screening!.Cinema?.Name} • {item.Screening.StartTime:dd.MM HH:mm} • {item.Screening.Format}"
+                    : $"{(item.Product?.Price ?? 0m).ToString("0.00")} RON each";
+                var unitPrice = isScreening ? item.Screening!.Price : (item.Product?.Price ?? 0m);
+                var lineTotal = unitPrice * item.Quantity;
+                var maxQty = isScreening ? item.Screening!.AvailableSeats : (item.Product?.StockQuantity ?? 99);
+                var imageUrl = item.Product?.ImageUrl ?? item.Screening?.Product?.ImageUrl;
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom border-secondary py-3">
+                    <!-- Image + Title -->
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-dark rounded overflow-hidden flex-shrink-0 border border-secondary" style="width: 72px; height: 72px;">
+                            @if (!string.IsNullOrEmpty(imageUrl))
+                            {
+                                <img src="@imageUrl" alt="@title" class="w-100 h-100 object-fit-cover" />
+                            }
+                        </div>
+                        <div>
+                            <h6 class="text-light fw-semibold mb-1">@title</h6>
+                            <span class="text-gold small d-block">@subtitle</span>
+                            @if (isScreening)
+                            {
+                                <span class="text-muted small">@unitPrice.ToString("0.00") RON / ticket</span>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Controls - / Quantity / + , Subtotal and Remove -->
+                    <div class="d-flex align-items-center gap-3 ms-auto">
+                        <div class="d-inline-flex align-items-center bg-dark border border-secondary rounded p-1">
+                            <!-- Minus Button (-) -->
+                            <form asp-action="Update" method="post" class="m-0">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="quantity" value="@(item.Quantity - 1)" />
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-gold px-2 py-0 fw-bold lh-base"
+                                        title="Decrease quantity">
+                                    &minus;
+                                </button>
+                            </form>
+
+                            <!-- Current Quantity -->
+                            <span class="text-light fw-semibold px-3 user-select-none">@item.Quantity</span>
+
+                            <!-- Plus Button (+) -->
+                            <form asp-action="Update" method="post" class="m-0">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="quantity" value="@(item.Quantity + 1)" />
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-gold px-2 py-0 fw-bold lh-base"
+                                        title="Increase quantity"
+                                    @(item.Quantity >= maxQty ? "disabled" : null)>
+                                    +
+                                </button>
+                            </form>
+                        </div>
+
+                        <span class="text-light fw-bold text-end" style="min-width: 95px;">
+                            @lineTotal.ToString("0.00") RON
+                        </span>
+
+                        <form asp-action="Remove" method="post" class="m-0">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger border-0 px-2" title="Remove from cart">
+                                &#10005;
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Bottom Total Bar -->
+        <div class="bg-card border border-gold-custom rounded p-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+            <div>
+                <span class="text-gold small fw-semibold d-block">
+                    Total items: <strong class="text-light">@totalUnits</strong>
+                </span>
+                <div class="d-flex align-items-baseline gap-2 mt-1">
+                    <span class="text-light fs-5 fw-bold">Total:</span>
+                    <span class="text-gold fs-4 fw-bold">@grandTotal.ToString("0.00") RON</span>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <a asp-controller="Products" asp-action="Snacks" class="btn btn-outline-gold btn-sm px-3 py-2">
+                    Continue shopping
+                </a>
+                <button type="button" class="btn btn-gold btn-sm px-4 py-2 fw-bold text-dark">
+                    Checkout
+                </button>
+            </div>
+        </div>
+    }
+</div>

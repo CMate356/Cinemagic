@@ -1,5 +1,24 @@
-﻿<!DOCTYPE html>
-<html lang="ro">
+﻿@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using Cinemagic.Data
+@inject ApplicationDbContext DbContext
+
+@{
+    var cartCount = 0;
+    if (User.Identity?.IsAuthenticated == true)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (int.TryParse(userIdClaim, out var userId))
+        {
+            cartCount = await DbContext.CartItems
+                .Where(ci => ci.Cart != null && ci.Cart.UserId == userId)
+                .SumAsync(ci => (int?)ci.Quantity) ?? 0;
+        }
+    }
+}
+
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -19,10 +38,10 @@
                     <span class="text-gold" style="font-size: 1.2rem;">+</span> CINEMAGIC
                 </a>
 
-              <!-- Choose Cinema Dropdown -->
+                <!-- Choose Cinema Dropdown -->
                 <div class="dropdown ms-3">
                     <button class="btn btn-sm btn-gold dropdown-toggle d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                           Choose cinema
+                        Choose cinema
                     </button>
                     <ul class="dropdown-menu dropdown-menu-dark">
                         <li><a class="dropdown-item" asp-controller="Films" asp-action="SelectCinema" asp-route-name="Bucharest">Cinemagic Bucharest</a></li>
@@ -38,14 +57,14 @@
 
                 <div class="collapse navbar-collapse" id="mainNavbarContent">
                     <!-- Search Movies Bar -->
-                    <form class="d-flex mx-auto my-2 my-lg-0" style="width: 700px;" method="get" asp-controller="Films" asp-action="Index">
+                    <form class="d-flex mx-auto my-2 my-lg-0 flex-grow-1 px-lg-3" style="max-width: 450px;" method="get" asp-controller="Films" asp-action="Index">
                         <input class="form-control form-control-sm bg-dark text-light border-secondary" type="search" name="search" placeholder="Search movies..." aria-label="Search" autocomplete="off">
                     </form>
 
-                    <!-- Meniul principal & Autentificarea -->
+                    <!-- Main Menu & Authentication -->
                     <ul class="navbar-nav ms-auto align-items-center gap-3">
                         <li class="nav-item">
-                            <a class="nav-link text-light" asp-controller="Films" asp-action="Index">Filme</a>
+                            <a class="nav-link text-light" asp-controller="Films" asp-action="Index">Movies</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-light" asp-controller="Products" asp-action="Snacks">Snacks</a>
@@ -57,22 +76,22 @@
                         <!-- Cart Button -->
                         <li class="nav-item">
                             <a class="btn btn-outline-gold btn-sm px-3" asp-controller="Cart" asp-action="Index">
-                                Cart (0)
+                                Cart (@cartCount)
                             </a>
                         </li>
 
-                        <!-- Secțiunea de Autentificare -->
+                        <!-- Authentication Section -->
                         @if (User.Identity != null && User.Identity.IsAuthenticated)
                         {
                             <li class="nav-item">
-                                <span class="nav-link text-gold">Salut, @(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity.Name)!</span>
+                                <span class="nav-link text-gold">Hi, @(User.FindFirst(ClaimTypes.GivenName)?.Value ?? User.Identity.Name)!</span>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-light" asp-controller="Addresses" asp-action="Index">Adresele mele</a>
+                                <a class="nav-link text-light" asp-controller="Addresses" asp-action="Index">My addresses</a>
                             </li>
                             <li class="nav-item">
                                 <form asp-controller="Account" asp-action="Logout" method="post" class="form-inline m-0">
-                                    <button type="submit" class="btn btn-outline-gold btn-sm px-3">Deconectare</button>
+                                    <button type="submit" class="btn btn-outline-gold btn-sm px-3">Logout</button>
                                 </form>
                             </li>
                         }
@@ -104,7 +123,7 @@
 
     <footer class="border-top text-muted py-3 mt-auto bg-card border-secondary">
         <div class="container text-center text-muted">
-            &copy; 2026 - Cinemagic - <a asp-area="" asp-controller="Home" asp-action="Privacy" class="text-gold text-decoration-none">Confidențialitate</a>
+            &copy; 2026 - Cinemagic - <a asp-area="" asp-controller="Home" asp-action="Privacy" class="text-gold text-decoration-none">Privacy</a>
         </div>
     </footer>
 
