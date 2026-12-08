@@ -1,0 +1,21 @@
+﻿@model CategoryFormViewModel
+@{
+    ViewData["Title"] = "Admin - New category";
+}
+
+<partial name="_AdminNav" />
+
+<div class="card p-4" style="max-width: 640px;">
+    <h2 class="h5 text-gold mb-3">New category</h2>
+    <form asp-action="Create" method="post">
+        <partial name="_CategoryForm" model="Model" />
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-gold">Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

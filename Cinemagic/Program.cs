@@ -13,7 +13,6 @@ builder.Services.AddScoped<IScreeningScheduleService, ScreeningScheduleService>(
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
 builder.Services.AddSingleton<SeatReservationService>();
 
-
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -32,6 +31,9 @@ builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection(Strip
 builder.Services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
 builder.Services.AddScoped<CurrentUserService>();
 builder.Services.AddScoped<OrderStatusService>();
+builder.Services.AddScoped<ProductImageStorage>(); // A9: upload imagini produse
+builder.Services.AddScoped<ReviewService>(); // B3: recenzii
+builder.Services.AddScoped<SalesDashboardService>(); // B4: dashboard
 
 builder.Services.AddSession();
 
@@ -66,3 +68,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.Run();
+
+// Necesar pentru testele de integrare (WebApplicationFactory<Program>), pasul 8
+public partial class Program { }

@@ -132,6 +132,9 @@
             </div>
         </div>
 
+        @* B3: recenzii *@
+        @await Component.InvokeAsync("Reviews", new { productId = Model.Film.Id })
+
         @if (Model.SimilarFilms.Count > 0)
         {
             <div class="mt-4">

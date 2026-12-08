@@ -1,0 +1,24 @@
+﻿@model Cinemagic.Models.Product
+@{
+    ViewData["Title"] = $"Reviews - {Model.Title}";
+}
+
+<div class="mb-3">
+    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">&larr; Back</a>
+</div>
+
+<div class="card p-4">
+    <div class="d-flex gap-3 align-items-center">
+        @if (!string.IsNullOrEmpty(Model.ImageUrl))
+        {
+            <img src="@Model.ImageUrl" alt="@Model.Title" class="rounded border border-secondary" style="width: 96px; height: 96px; object-fit: cover;" />
+        }
+        <div>
+            <div class="small text-muted text-uppercase">@Model.Category?.Name</div>
+            <h1 class="h4 m-0">@Model.Title</h1>
+            <div class="text-gold fw-bold">@Model.Price.ToString("0.00") RON</div>
+        </div>
+    </div>
+</div>
+
+@await Component.InvokeAsync("Reviews", new { productId = Model.Id })

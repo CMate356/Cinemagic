@@ -44,13 +44,14 @@ namespace Cinemagic.Services
 
             var targetRating = targetFilm.FilmDetails.AgeRating;
 
+            // Doar filme active (cele dezactivate din admin nu se recomanda)
             var candidates = await _context.Products
                 .Include(p => p.FilmDetails)
                     .ThenInclude(fd => fd.FilmGenres)
                         .ThenInclude(fg => fg.Genre)
                 .Include(p => p.FilmDetails)
                     .ThenInclude(fd => fd.Directors)
-                .Where(p => p.FilmDetails != null && p.Id != filmProductId)
+                .Where(p => p.FilmDetails != null && p.Id != filmProductId && p.IsActive)
                 .ToListAsync();
 
             return candidates
@@ -162,7 +163,7 @@ namespace Cinemagic.Services
                     .Include(p => p.FilmDetails)
                         .ThenInclude(fd => fd.FilmGenres)
                             .ThenInclude(fg => fg.Genre)
-                    .Where(p => !interactedIds.Contains(p.Id))
+                    .Where(p => !interactedIds.Contains(p.Id) && p.IsActive)
                     .ToListAsync();
 
                 if (candidates.Count > 0)
@@ -190,6 +191,7 @@ namespace Cinemagic.Services
 
             // Fallback: produse bine recenzate sau catalog general
             var topReviewedIds = await _context.Reviews
+                .Where(r => !r.IsHidden && r.Product != null && r.Product.IsActive)
                 .GroupBy(r => r.ProductId)
                 .OrderByDescending(g => g.Average(r => r.Rating))
                 .ThenByDescending(g => g.Count())
@@ -201,7 +203,7 @@ namespace Cinemagic.Services
             {
                 var reviewedProducts = await _context.Products
                     .Include(p => p.Category)
-                    .Where(p => topReviewedIds.Contains(p.Id))
+                    .Where(p => topReviewedIds.Contains(p.Id) && p.IsActive)
                     .ToListAsync();
 
                 if (reviewedProducts.Count >= count)
@@ -212,6 +214,7 @@ namespace Cinemagic.Services
 
             return await _context.Products
                 .Include(p => p.Category)
+                .Where(p => p.IsActive)
                 .OrderBy(p => p.Id)
                 .Take(count)
                 .ToListAsync();

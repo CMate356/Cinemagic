@@ -91,9 +91,14 @@ namespace Cinemagic.Controllers
             return RedirectToAction("Index", "Home");
         }
 
-        // Pagina afisata cand rolul utilizatorului nu are voie la o pagina
+        // Pagina afisata cand rolul utilizatorului nu are voie la o pagina.
+        // Raspunde cu 403 (nu 200), ca sa fie corect si pentru teste / clienti HTTP.
         [HttpGet]
-        public IActionResult AccessDenied() => View();
+        public IActionResult AccessDenied()
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            return View();
+        }
 
         // Metode ajutatoare
         private async Task SignInUserAsync(User user)

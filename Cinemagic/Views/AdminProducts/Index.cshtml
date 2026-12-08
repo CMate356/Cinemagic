@@ -1,0 +1,94 @@
+﻿@model AdminProductListViewModel
+@{
+    ViewData["Title"] = "Admin - Products";
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-end mb-3">
+    <form method="get" class="d-flex flex-wrap gap-2">
+        <input type="search" name="q" value="@Model.Query" class="form-control" placeholder="Search by title" style="max-width: 240px;" />
+        <select name="categoryId" class="form-select" style="max-width: 220px;">
+            <option value="">All categories</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-gold">Filter</button>
+    </form>
+    <a asp-action="Create" class="btn btn-gold">+ New product</a>
+</div>
+
+<p class="text-muted small">@Model.TotalCount product(s)</p>
+
+@if (Model.Products.Count == 0)
+{
+    <div class="card p-4 text-center text-muted">No products found.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-admin table-hover align-middle">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th class="text-end">Price</th>
+                    <th class="text-end">Stock</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Products)
+                {
+                    <tr>
+                        <td>
+                            @if (!string.IsNullOrEmpty(p.ImageUrl))
+                            {
+                                <img src="@p.ImageUrl" alt="" class="admin-thumb" />
+                            }
+                        </td>
+                        <td>@p.Title</td>
+                        <td>@p.Category?.Name</td>
+                        <td class="text-end">@p.Price.ToString("0.00") RON</td>
+                        <td class="text-end @(p.StockQuantity == 0 ? "text-warning" : "")">@p.StockQuantity</td>
+                        <td>
+                            @if (p.IsActive)
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inactive</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-gold">Edit</a>
+                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Delete this product? Products used in orders are only deactivated.');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Products pages">
+            <ul class="pagination pagination-sm">
+                @for (var i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-q="@Model.Query" asp-route-categoryId="@Model.CategoryId">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

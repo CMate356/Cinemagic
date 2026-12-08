@@ -1,4 +1,5 @@
-﻿@model IEnumerable<Cinemagic.Models.Product>
+﻿@inject Cinemagic.Services.ReviewService ReviewService
+@model IEnumerable<Cinemagic.Models.Product>
 
 @{
     ViewData["Title"] = "Snacks";
@@ -15,6 +16,9 @@
     var selectedCategories = ViewData["CurrentCategories"] as List<string>
         ?? Context.Request.Query["categories"].Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).ToList();
     bool hasAnyCategoryQuery = Context.Request.Query.ContainsKey("categories") || selectedCategories.Any();
+
+    // B3: media notelor pentru carduri
+    var ratings = await ReviewService.GetRatingsAsync(Model.Select(p => p.Id));
 }
 
 <div class="container py-4 py-md-5">
@@ -184,6 +188,19 @@
                                     <div class="text-gold fw-bold mb-3" style="font-size: 0.95rem;">
                                         @item.Price.ToString("0.00") RON
                                     </div>
+
+                                    <!-- B3: nota medie, link catre recenzii -->
+                                    <a asp-controller="Reviews" asp-action="Product" asp-route-id="@item.Id" class="small text-decoration-none mb-2 d-block">
+                                        @if (ratings.TryGetValue(item.Id, out var rating))
+                                        {
+                                            <span class="rating-stars">★ @rating.Average.ToString("0.0")</span>
+                                            <span class="text-muted">(@rating.Count)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">No reviews yet</span>
+                                        }
+                                    </a>
 
                                     <!-- Buton Add to Cart -->
                                     <form asp-controller="Cart" asp-action="Add" method="post" class="mt-auto">

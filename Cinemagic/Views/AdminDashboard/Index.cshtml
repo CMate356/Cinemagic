@@ -1,0 +1,152 @@
+﻿@model DashboardViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Admin dashboard";
+    var d = Model.Data;
+    var inv = CultureInfo.InvariantCulture;
+    var labels = d.Daily.Select(x => x.Day.ToString("dd MMM", inv)).ToList();
+    var revenue = d.Daily.Select(x => x.Revenue).ToList();
+    var topNames = d.TopProducts.Select(t => t.Name).ToList();
+    var topQty = d.TopProducts.Select(t => t.Quantity).ToList();
+}
+
+<partial name="_AdminNav" />
+
+<form method="get" class="row g-2 align-items-end mb-4">
+    <div class="col-6 col-md-3">
+        <label for="from" class="form-label small">From</label>
+        <input type="date" id="from" name="from" class="form-control" value="@d.From.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-6 col-md-3">
+        <label for="to" class="form-label small">To</label>
+        <input type="date" id="to" name="to" class="form-control" value="@d.To.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-12 col-md-6 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-gold">Apply</button>
+        <a class="btn btn-outline-gold" asp-action="Index" asp-route-from="@DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd")" asp-route-to="@DateTime.Today.ToString("yyyy-MM-dd")">7 days</a>
+        <a class="btn btn-outline-gold" asp-action="Index">30 days</a>
+        <a class="btn btn-outline-gold" asp-action="Index" asp-route-from="@DateTime.Today.AddDays(-89).ToString("yyyy-MM-dd")" asp-route-to="@DateTime.Today.ToString("yyyy-MM-dd")">90 days</a>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <div class="stat-label">Revenue (paid)</div>
+            <div class="stat-value">@d.TotalRevenue.ToString("N2") RON</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <div class="stat-label">Paid orders</div>
+            <div class="stat-value">@d.OrderCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <div class="stat-label">Average order value</div>
+            <div class="stat-value">@d.AverageOrderValue.ToString("N2") RON</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <div class="stat-label">Waiting for payment</div>
+            <div class="stat-value">
+                <a class="text-gold text-decoration-none" asp-controller="AdminOrders" asp-action="Index" asp-route-status="Pending">@Model.PendingOrders</a>
+            </div>
+            @if (Model.LowStockProducts > 0)
+            {
+                <div class="small text-warning">@Model.LowStockProducts product(s) with low stock</div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card p-3 h-100">
+            <h2 class="h6 text-gold mb-3">Daily sales (RON)</h2>
+            <div style="position: relative; height: 300px;">
+                <canvas id="dailySalesChart" aria-label="Daily sales chart" role="img"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card p-3 h-100">
+            <h2 class="h6 text-gold mb-3">Top 5 products (units sold)</h2>
+            @if (d.TopProducts.Count == 0)
+            {
+                <p class="text-muted small m-0">No paid orders in this interval.</p>
+            }
+            else
+            {
+                <div style="position: relative; height: 220px;">
+                    <canvas id="topProductsChart" aria-label="Top products chart" role="img"></canvas>
+                </div>
+                <table class="table table-sm table-admin mt-3 mb-0 small">
+                    <thead><tr><th>Product</th><th class="text-end">Units</th><th class="text-end">Revenue</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in d.TopProducts)
+                        {
+                            <tr><td>@t.Name</td><td class="text-end">@t.Quantity</td><td class="text-end">@t.Revenue.ToString("N2")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+<p class="text-muted small mt-3">
+    Only orders with status Paid, Shipped or Delivered are counted. Totals include delivery and discounts.
+</p>
+
+@section Scripts {
+    <script src="~/lib/chart.js/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const gold = '#f3ba42';
+            const grid = 'rgba(255,255,255,0.08)';
+            Chart.defaults.color = '#d6d9e0';
+            Chart.defaults.borderColor = grid;
+
+            new Chart(document.getElementById('dailySalesChart'), {
+                type: 'line',
+                data: {
+                    labels: @Json.Serialize(labels),
+                    datasets: [{
+                        label: 'Revenue (RON)',
+                        data: @Json.Serialize(revenue),
+                        borderColor: gold,
+                        backgroundColor: 'rgba(243,186,66,0.15)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            const topCanvas = document.getElementById('topProductsChart');
+            if (topCanvas) {
+                new Chart(topCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: @Json.Serialize(topNames),
+                        datasets: [{ label: 'Units', data: @Json.Serialize(topQty), backgroundColor: gold, borderRadius: 4 }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+        })();
+    </script>
+}

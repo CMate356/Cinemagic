@@ -6,10 +6,19 @@ namespace Cinemagic.Services;
 public enum StatusChangeResult { Changed, NotFound, NotAllowed }
 
 /// Changes an order's status only along the allowed flow (see OrderStatus).
-/// NOTE: restoring stock when a Paid order is cancelled is added with the stock logic in week 9.
+/// NOTE: restoring stock when a Paid order is cancelled is added with the stock logic (A7).
 public class OrderStatusService(ApplicationDbContext db)
 {
-    public async Task<StatusChangeResult> ChangeAsync(int orderId, string newStatus, CancellationToken ct = default)
+    /// Folosit de webhook (sistem): permite tot fluxul, inclusiv Pending -> Paid.
+    public Task<StatusChangeResult> ChangeAsync(int orderId, string newStatus, CancellationToken ct = default) =>
+        ChangeCoreAsync(orderId, newStatus, OrderStatus.CanTransition, ct);
+
+    /// Folosit din panoul de administrare: fara Pending -> Paid.
+    public Task<StatusChangeResult> ChangeByAdminAsync(int orderId, string newStatus, CancellationToken ct = default) =>
+        ChangeCoreAsync(orderId, newStatus, OrderStatus.CanAdminTransition, ct);
+
+    private async Task<StatusChangeResult> ChangeCoreAsync(
+        int orderId, string newStatus, Func<string, string, bool> isAllowed, CancellationToken ct)
     {
         var current = await db.Orders.AsNoTracking()
             .Where(o => o.Id == orderId)
@@ -17,9 +26,9 @@ public class OrderStatusService(ApplicationDbContext db)
             .FirstOrDefaultAsync(ct);
 
         if (current is null) return StatusChangeResult.NotFound;
-        if (!OrderStatus.CanTransition(current, newStatus)) return StatusChangeResult.NotAllowed;
+        if (!isAllowed(current, newStatus)) return StatusChangeResult.NotAllowed;
 
-        // Conditional update: if someone changed the status in the meantime, nothing is updated.
+        // Update conditionat: daca altcineva a schimbat statusul intre timp, nu se modifica nimic
         var rows = await db.Orders
             .Where(o => o.Id == orderId && o.Status == current)
             .ExecuteUpdateAsync(set => set.SetProperty(o => o.Status, newStatus), ct);

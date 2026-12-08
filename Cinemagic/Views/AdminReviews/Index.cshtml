@@ -1,0 +1,67 @@
+﻿@model AdminReviewListViewModel
+@{
+    ViewData["Title"] = "Admin - Reviews";
+}
+
+<partial name="_AdminNav" />
+
+<ul class="nav admin-nav gap-2 mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Hidden == null ? "active" : "")" asp-action="Index">All</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Hidden == false ? "active" : "")" asp-action="Index" asp-route-hidden="false">Visible</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Hidden == true ? "active" : "")" asp-action="Index" asp-route-hidden="true">Hidden</a></li>
+</ul>
+
+@if (Model.Reviews.Count == 0)
+{
+    <div class="card p-4 text-center text-muted">No reviews.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-admin table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Customer</th>
+                    <th>Rating</th>
+                    <th>Comment</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th class="text-end"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Reviews)
+                {
+                    <tr>
+                        <td>@r.Product?.Title</td>
+                        <td>
+                            <div>@r.User?.FullName</div>
+                            <div class="small text-muted">@r.User?.Email</div>
+                        </td>
+                        <td class="rating-stars text-nowrap">@(new string('★', r.Rating))</td>
+                        <td class="small" style="max-width: 320px;">@r.Comment</td>
+                        <td class="small text-nowrap">@r.CreatedAt.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            @if (r.IsHidden)
+                            {
+                                <span class="badge bg-secondary">Hidden</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Visible</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <form asp-action="ToggleHidden" asp-route-productId="@r.ProductId" asp-route-userId="@r.UserId" method="post">
+                                <button type="submit" class="btn btn-sm @(r.IsHidden ? "btn-outline-gold" : "btn-outline-danger")">
+                                    @(r.IsHidden ? "Show" : "Hide")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
