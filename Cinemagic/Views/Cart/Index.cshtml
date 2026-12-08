@@ -16,8 +16,12 @@
     @if (!itemsList.Any())
     {
         <div class="text-center py-5 bg-card border border-secondary rounded p-5">
-            <h4 class="text-muted mb-3">Your cart is empty.</h4>
-            <a asp-controller="Films" asp-action="Index" class="btn btn-gold btn-sm px-4 fw-bold">Browse Movies</a>
+            <h4 class="text-gold fw-semibold mb-3">Your cart is empty.</h4>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a asp-controller="Films" asp-action="Index" class="btn btn-gold btn-sm px-4 fw-bold text-dark">Browse Movies</a>
+                <a asp-controller="Products" asp-action="Snacks" class="btn btn-outline-gold btn-sm px-4">Browse Snacks</a>
+                <a asp-controller="Products" asp-action="Merch" class="btn btn-outline-gold btn-sm px-4">Browse Merch</a>
+            </div>
         </div>
     }
     else
@@ -51,7 +55,7 @@
                             <span class="text-gold small d-block">@subtitle</span>
                             @if (isScreening)
                             {
-                                <span class="text-muted small">@unitPrice.ToString("0.00") RON / ticket</span>
+                                <span class="text-gold small">@unitPrice.ToString("0.00") RON / ticket</span>
                             }
                         </div>
                     </div>

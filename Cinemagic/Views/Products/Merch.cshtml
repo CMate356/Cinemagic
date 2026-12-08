@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = "Merch";
+    var wishlistIds = ViewData["WishlistIds"] as HashSet<int> ?? new HashSet<int>();
 }
 
 <div class="container py-5">
@@ -67,7 +68,8 @@
                     <button type="submit" class="btn btn-gold btn-sm w-100 text-dark fw-bold">Apply Filters</button>
                 </form>
             </div>
-        </div> <!-- Aici închidem corect coloana de stânga col-lg-3 -->
+        </div>
+
         <!-- Grila de Produse (Dreapta) -->
         <div class="col-lg-9">
             @if (!Model.Any())
@@ -81,9 +83,11 @@
                 <div class="row row-cols-1 row-cols-md-4 g-4">
                     @foreach (var item in Model)
                     {
+                        var isInWishlist = wishlistIds.Contains(item.Id);
+
                         <div class="col">
                             <div class="card h-100 bg-card border border-secondary rounded overflow-hidden shadow-sm">
-                                <!-- Imagine produs -->
+                                <!-- Imagine produs + Buton Wishlist -->
                                 <div class="bg-dark text-center position-relative" style="height: 220px;">
                                     @if (!string.IsNullOrEmpty(item.ImageUrl))
                                     {
@@ -95,6 +99,17 @@
                                             <span>+</span>
                                         </div>
                                     }
+
+                                    <form asp-controller="Wishlist" asp-action="Toggle" method="post" class="position-absolute top-0 end-0 m-2">
+                                        <input type="hidden" name="productId" value="@item.Id" />
+                                        <button type="submit"
+                                                class="btn btn-sm @(isInWishlist ? "btn-gold text-dark" : "btn-dark text-gold border-gold-custom") rounded-circle d-flex align-items-center justify-content-center shadow"
+                                                style="width: 34px; height: 34px; font-size: 1rem;"
+                                                title="@(isInWishlist ? "Remove from wishlist" : "Add to wishlist")"
+                                                aria-label="@(isInWishlist ? "Remove from wishlist" : "Add to wishlist")">
+                                            @(isInWishlist ? "\u2665" : "\u2661")
+                                        </button>
+                                    </form>
                                 </div>
 
                                 <!-- Detalii produs -->
@@ -119,5 +134,5 @@
                 </div>
             }
         </div>
-    </div> 
+    </div>
 </div>
