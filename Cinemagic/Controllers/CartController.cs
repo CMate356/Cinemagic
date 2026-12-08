@@ -1,19 +1,49 @@
 ﻿using Cinemagic.Data;
 using Cinemagic.Models;
+using Cinemagic.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace Cinemagic.Controllers
 {
     [Authorize]
-    public class CartController(ApplicationDbContext context) : Controller
+    public class CartController(
+        ApplicationDbContext context,
+        SeatReservationService seatReservation) : Controller
     {
         private int GetCurrentUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier);
             return claim != null && int.TryParse(claim.Value, out var id) ? id : 0;
+        }
+
+        private string GetHolderKey() => $"user:{GetCurrentUserId()}";
+
+        private string GetSeatsSessionKey(int cartId) => $"Cinemagic_CartSeats_{cartId}";
+
+        private Dictionary<int, string> LoadScreeningSeatsMap(int cartId)
+        {
+            var json = HttpContext.Session.GetString(GetSeatsSessionKey(cartId));
+            if (string.IsNullOrWhiteSpace(json))
+                return new Dictionary<int, string>();
+
+            try
+            {
+                return JsonSerializer.Deserialize<Dictionary<int, string>>(json)
+                       ?? new Dictionary<int, string>();
+            }
+            catch
+            {
+                return new Dictionary<int, string>();
+            }
+        }
+
+        private void SaveScreeningSeatsMap(int cartId, Dictionary<int, string> map)
+        {
+            HttpContext.Session.SetString(GetSeatsSessionKey(cartId), JsonSerializer.Serialize(map));
         }
 
         private async Task<Cart> GetOrCreateCartAsync(int userId)
@@ -66,13 +96,15 @@ namespace Cinemagic.Controllers
             var cart = await GetOrCreateCartAsync(userId);
 
             decimal grandTotal = cart.CartItems.Sum(item => GetItemUnitPrice(item) * item.Quantity);
+            var seatsMap = LoadScreeningSeatsMap(cart.Id);
 
             ViewData["GrandTotal"] = grandTotal;
+            ViewData["SelectedSeatsByScreening"] = seatsMap;
             return View(cart.CartItems);
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Add(int? productId, int? screeningId, int quantity = 1)
+        public async Task<IActionResult> Add(int? productId, int? screeningId, int quantity = 1, string? selectedSeats = null)
         {
             if (quantity <= 0) quantity = 1;
 
@@ -117,16 +149,51 @@ namespace Cinemagic.Controllers
 
                 if (screening == null) return NotFound();
 
-                var cartItem = cart.CartItems.FirstOrDefault(i => i.ScreeningId == screeningId.Value && i.ProductId == null);
-                int requestedQuantity = (cartItem?.Quantity ?? 0) + quantity;
+                var normalizedSeats = SeatReservationService.NormalizeSeatCodes(selectedSeats);
+                if (normalizedSeats.Count == 0)
+                {
+                    TempData["WarningMessage"] = "Selectează cel puțin un loc înainte de a adăuga în coș.";
+                    return RedirectToAction("SelectSeats", "Screenings", new { screeningId = screeningId.Value });
+                }
 
-                if (screening.AvailableSeats <= 0 || requestedQuantity > screening.AvailableSeats)
+                var seatsMap = LoadScreeningSeatsMap(cart.Id);
+                var currentCartSeats = seatsMap.TryGetValue(screeningId.Value, out var existingRaw)
+                    ? SeatReservationService.NormalizeSeatCodes(existingRaw).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                var duplicateWithCart = normalizedSeats
+                    .Where(s => currentCartSeats.Contains(s))
+                    .ToList();
+
+                if (duplicateWithCart.Count > 0 && currentCartSeats.SetEquals(normalizedSeats))
+                {
+                    TempData["WarningMessage"] =
+                        $"Locurile {string.Join(", ", duplicateWithCart)} sunt deja în coșul tău pentru această proiecție. Alege alte locuri sau apasă Restore seats pentru a le ajusta.";
+                    return RedirectToAction("SelectSeats", "Screenings", new { screeningId = screeningId.Value });
+                }
+
+                if (screening.AvailableSeats <= 0 || normalizedSeats.Count > screening.AvailableSeats)
                 {
                     var filmName = screening.Product?.Title ?? "proiecție";
                     TempData["WarningMessage"] = $"Locurile disponibile pentru „{filmName}” sunt limitate la {screening.AvailableSeats}.";
-                    return RedirectBackOrIndex();
+                    return RedirectToAction("SelectSeats", "Screenings", new { screeningId = screeningId.Value });
                 }
 
+                var holdResult = await seatReservation.TryHoldSeatsAsync(
+                    screeningId.Value,
+                    GetHolderKey(),
+                    normalizedSeats);
+
+                if (!holdResult.Success)
+                {
+                    TempData["WarningMessage"] = holdResult.ErrorMessage ?? "Unele locuri selectate nu mai sunt disponibile.";
+                    return RedirectToAction("SelectSeats", "Screenings", new { screeningId = screeningId.Value });
+                }
+
+                seatsMap[screeningId.Value] = string.Join(", ", normalizedSeats);
+                SaveScreeningSeatsMap(cart.Id, seatsMap);
+
+                var cartItem = cart.CartItems.FirstOrDefault(i => i.ScreeningId == screeningId.Value && i.ProductId == null);
                 if (cartItem == null)
                 {
                     cartItem = new CartItem
@@ -134,13 +201,13 @@ namespace Cinemagic.Controllers
                         CartId = cart.Id,
                         ScreeningId = screeningId.Value,
                         ProductId = null,
-                        Quantity = quantity
+                        Quantity = normalizedSeats.Count
                     };
                     context.CartItems.Add(cartItem);
                 }
                 else
                 {
-                    cartItem.Quantity = requestedQuantity;
+                    cartItem.Quantity = normalizedSeats.Count;
                 }
             }
             else
@@ -167,6 +234,14 @@ namespace Cinemagic.Controllers
 
             if (quantity <= 0)
             {
+                if (cartItem.ScreeningId.HasValue && cartItem.Cart != null)
+                {
+                    await seatReservation.ReleaseHolderSeatsAsync(cartItem.ScreeningId.Value, GetHolderKey());
+                    var seatsMap = LoadScreeningSeatsMap(cartItem.Cart.Id);
+                    seatsMap.Remove(cartItem.ScreeningId.Value);
+                    SaveScreeningSeatsMap(cartItem.Cart.Id, seatsMap);
+                }
+
                 context.CartItems.Remove(cartItem);
             }
             else if (cartItem.Screening != null)
@@ -215,6 +290,14 @@ namespace Cinemagic.Controllers
 
             if (cartItem != null)
             {
+                if (cartItem.ScreeningId.HasValue && cartItem.Cart != null)
+                {
+                    await seatReservation.ReleaseHolderSeatsAsync(cartItem.ScreeningId.Value, GetHolderKey());
+                    var seatsMap = LoadScreeningSeatsMap(cartItem.Cart.Id);
+                    seatsMap.Remove(cartItem.ScreeningId.Value);
+                    SaveScreeningSeatsMap(cartItem.Cart.Id, seatsMap);
+                }
+
                 if (cartItem.Cart != null)
                 {
                     cartItem.Cart.UpdatedAt = DateTime.Now;

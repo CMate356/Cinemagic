@@ -3,6 +3,8 @@
 @{
     ViewData["Title"] = "Shopping Cart";
     decimal grandTotal = ViewData["GrandTotal"] != null ? (decimal)ViewData["GrandTotal"] : 0m;
+    var seatsByScreening = ViewData["SelectedSeatsByScreening"] as Dictionary<int, string>
+        ?? new Dictionary<int, string>();
     var itemsList = Model?.ToList() ?? new List<Cinemagic.Models.CartItem>();
     var totalUnits = itemsList.Sum(i => i.Quantity);
 }
@@ -12,6 +14,13 @@
         <h1 class="text-light fw-bold mb-1">My Cart</h1>
         <p class="text-gold small mb-0">Selected items and tickets for your order.</p>
     </div>
+
+    @if (TempData["WarningMessage"] != null)
+    {
+        <div class="alert alert-warning border-warning mb-4">
+            @TempData["WarningMessage"]
+        </div>
+    }
 
     @if (!itemsList.Any())
     {
@@ -41,6 +50,8 @@
                 var maxQty = isScreening ? item.Screening!.AvailableSeats : (item.Product?.StockQuantity ?? 99);
                 var imageUrl = item.Product?.ImageUrl ?? item.Screening?.Product?.ImageUrl;
 
+                seatsByScreening.TryGetValue(item.ScreeningId ?? 0, out var selectedSeatsText);
+
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom border-secondary py-3">
                     <!-- Image + Title -->
                     <div class="d-flex align-items-center gap-3">
@@ -55,40 +66,63 @@
                             <span class="text-gold small d-block">@subtitle</span>
                             @if (isScreening)
                             {
-                                <span class="text-gold small">@unitPrice.ToString("0.00") RON / ticket</span>
+                                <span class="text-gold small d-block">@unitPrice.ToString("0.00") RON / ticket</span>
+                                @if (!string.IsNullOrWhiteSpace(selectedSeatsText))
+                                {
+                                    <span class="text-light small d-block mt-1">
+                                        Seats: <strong class="text-gold">@selectedSeatsText</strong>
+                                    </span>
+                                }
                             }
                         </div>
                     </div>
 
-                    <!-- Controls - / Quantity / + , Subtotal and Remove -->
+                    <!-- Controls - / Quantity / + (for products) or Seats info (for screenings), Subtotal and Remove -->
                     <div class="d-flex align-items-center gap-3 ms-auto">
-                        <div class="d-inline-flex align-items-center bg-dark border border-secondary rounded p-1">
-                            <!-- Minus Button (-) -->
-                            <form asp-action="Update" method="post" class="m-0">
-                                <input type="hidden" name="id" value="@item.Id" />
-                                <input type="hidden" name="quantity" value="@(item.Quantity - 1)" />
-                                <button type="submit"
-                                        class="btn btn-sm btn-outline-gold px-2 py-0 fw-bold lh-base"
-                                        title="Decrease quantity">
-                                    &minus;
-                                </button>
-                            </form>
+                        @if (isScreening)
+                        {
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-light fw-semibold small">
+                                    @item.Quantity @(item.Quantity == 1 ? "ticket" : "tickets")
+                                </span>
+                                <a asp-controller="Screenings"
+                                   asp-action="SelectSeats"
+                                   asp-route-screeningId="@item.ScreeningId"
+                                   class="btn btn-sm btn-outline-gold py-1 px-2">
+                                    Seats
+                                </a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-inline-flex align-items-center bg-dark border border-secondary rounded p-1">
+                                <!-- Minus Button (-) -->
+                                <form asp-action="Update" method="post" class="m-0">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <input type="hidden" name="quantity" value="@(item.Quantity - 1)" />
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-gold px-2 py-0 fw-bold lh-base"
+                                            title="Decrease quantity">
+                                        &minus;
+                                    </button>
+                                </form>
 
-                            <!-- Current Quantity -->
-                            <span class="text-light fw-semibold px-3 user-select-none">@item.Quantity</span>
+                                <!-- Current Quantity -->
+                                <span class="text-light fw-semibold px-3 user-select-none">@item.Quantity</span>
 
-                            <!-- Plus Button (+) -->
-                            <form asp-action="Update" method="post" class="m-0">
-                                <input type="hidden" name="id" value="@item.Id" />
-                                <input type="hidden" name="quantity" value="@(item.Quantity + 1)" />
-                                <button type="submit"
-                                        class="btn btn-sm btn-outline-gold px-2 py-0 fw-bold lh-base"
-                                        title="Increase quantity"
-                                    @(item.Quantity >= maxQty ? "disabled" : null)>
-                                    +
-                                </button>
-                            </form>
-                        </div>
+                                <!-- Plus Button (+) -->
+                                <form asp-action="Update" method="post" class="m-0">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <input type="hidden" name="quantity" value="@(item.Quantity + 1)" />
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-gold px-2 py-0 fw-bold lh-base"
+                                            title="Increase quantity"
+                                        @(item.Quantity >= maxQty ? "disabled" : null)>
+                                        +
+                                    </button>
+                                </form>
+                            </div>
+                        }
 
                         <span class="text-light fw-bold text-end" style="min-width: 95px;">
                             @lineTotal.ToString("0.00") RON
