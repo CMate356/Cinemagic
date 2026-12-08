@@ -5,6 +5,8 @@
 
 @{
     var cartCount = 0;
+    var wishlistCount = 0;
+
     if (User.Identity?.IsAuthenticated == true)
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -13,6 +15,9 @@
             cartCount = await DbContext.CartItems
                 .Where(ci => ci.Cart != null && ci.Cart.UserId == userId)
                 .SumAsync(ci => (int?)ci.Quantity) ?? 0;
+
+            wishlistCount = await DbContext.Wishlists
+                .CountAsync(w => w.UserId == userId);
         }
     }
 }
@@ -72,6 +77,16 @@
                         <li class="nav-item">
                             <a class="nav-link text-light" asp-controller="Products" asp-action="Merch">Merch</a>
                         </li>
+
+                        <!-- Wishlist Button -->
+                        @if (User.Identity != null && User.Identity.IsAuthenticated)
+                        {
+                            <li class="nav-item">
+                                <a class="btn btn-outline-gold btn-sm px-3" asp-controller="Wishlist" asp-action="Index" title="My Wishlist">
+                                    &#9829; (@wishlistCount)
+                                </a>
+                            </li>
+                        }
 
                         <!-- Cart Button -->
                         <li class="nav-item">

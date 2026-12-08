@@ -1,6 +1,7 @@
 ﻿using Cinemagic.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace Cinemagic.Controllers
 {
@@ -13,7 +14,24 @@ namespace Cinemagic.Controllers
             _context = context;
         }
 
-        // Acțiune dedicată pentru Snacks 
+        private async Task LoadWishlistIdsAsync()
+        {
+            var wishlistIds = new HashSet<int>();
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var claim = User.FindFirst(ClaimTypes.NameIdentifier);
+                if (claim != null && int.TryParse(claim.Value, out var userId))
+                {
+                    var ids = await _context.Wishlists
+                        .Where(w => w.UserId == userId)
+                        .Select(w => w.ProductId)
+                        .ToListAsync();
+                    wishlistIds = ids.ToHashSet();
+                }
+            }
+            ViewData["WishlistIds"] = wishlistIds;
+        }
+
         // Acțiune dedicată pentru Snacks 
         public async Task<IActionResult> Snacks(List<string> categories, decimal? minPrice, decimal? maxPrice, bool inStockOnly)
         {
@@ -27,7 +45,6 @@ namespace Cinemagic.Controllers
             }
             else
             {
-                // Comportament implicit pentru Snacks dacă nu este nimic bifat
                 query = query.Where(p => p.Category.Name == "Snacks & Gift Cards" || p.Category.Name == "Snacks");
             }
 
@@ -46,6 +63,7 @@ namespace Cinemagic.Controllers
                 query = query.Where(p => p.StockQuantity > 0);
             }
 
+            await LoadWishlistIdsAsync();
             var products = await query.ToListAsync();
 
             return View(products);
@@ -64,7 +82,6 @@ namespace Cinemagic.Controllers
             }
             else
             {
-                // Implicit afișează Merch dacă nu este nimic bifat
                 query = query.Where(p => p.Category.Name == "Merch");
             }
 
@@ -77,6 +94,7 @@ namespace Cinemagic.Controllers
             if (inStockOnly)
                 query = query.Where(p => p.StockQuantity > 0);
 
+            await LoadWishlistIdsAsync();
             return View(await query.ToListAsync());
         }
     }
