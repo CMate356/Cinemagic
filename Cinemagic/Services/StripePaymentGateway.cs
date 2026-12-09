@@ -10,7 +10,7 @@ public class StripeOptions
 {
     public const string SectionName = "Stripe";
     public string SecretKey { get; set; } = string.Empty;
-    public string WebhookSecret { get; set; } = string.Empty; // used from week 9
+    public string WebhookSecret { get; set; } = string.Empty; // used by the webhook
 }
 
 public record CheckoutSessionInfo(string Id, string Url);
@@ -20,6 +20,9 @@ public interface IPaymentGateway
     /// The order must have its OrderItems loaded: Order.TotalAmount is calculated from them.
     Task<CheckoutSessionInfo> CreateCheckoutSessionAsync(
         Order order, string successUrl, string cancelUrl, CancellationToken ct = default);
+
+    /// Refunds the whole payment. The idempotency key makes a repeated call safe (Stripe refunds only once).
+    Task RefundAsync(string paymentIntentId, string idempotencyKey, CancellationToken ct = default);
 }
 
 /// Stripe Checkout in test mode.
@@ -85,5 +88,13 @@ public class StripePaymentGateway : IPaymentGateway
 
         var session = await new SessionService(_client).CreateAsync(options, cancellationToken: ct);
         return new CheckoutSessionInfo(session.Id, session.Url);
+    }
+
+    public async Task RefundAsync(string paymentIntentId, string idempotencyKey, CancellationToken ct = default)
+    {
+        await new RefundService(_client).CreateAsync(
+            new RefundCreateOptions { PaymentIntent = paymentIntentId },
+            new RequestOptions { IdempotencyKey = idempotencyKey },
+            cancellationToken: ct);
     }
 }

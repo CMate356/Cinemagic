@@ -48,8 +48,12 @@ namespace Cinemagic.Controllers
                 // A declined card never produces this event, so such an order stays Pending (Unpaid).
                 if (session.PaymentStatus == "paid" && int.TryParse(session.ClientReferenceId, out var orderId))
                 {
-                    var result = await confirmation.ConfirmPaidAsync(orderId, stripeEvent.Id, session.AmountTotal);
+                    var result = await confirmation.ConfirmPaidAsync(
+                        orderId, stripeEvent.Id, session.AmountTotal, session.PaymentIntentId);
                     logger.LogInformation("Stripe event {EventId} for order {OrderId}: {Result}", stripeEvent.Id, orderId, result);
+
+                    // The customer paid but we could not refund an oversold order: answer 500 so Stripe tries again.
+                    if (result == PaymentConfirmResult.RefundFailed) return StatusCode(500);
                 }
             }
 
