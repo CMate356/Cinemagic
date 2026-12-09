@@ -1,0 +1,78 @@
+﻿@model AdminOrderListViewModel
+@using Cinemagic.Services
+@{
+    ViewData["Title"] = "Admin - Orders";
+    var totalAll = Model.CountsByStatus.Values.Sum();
+}
+
+<partial name="_AdminNav" />
+
+<ul class="nav admin-nav gap-2 mb-3 flex-wrap">
+    <li class="nav-item">
+        <a class="nav-link @(Model.Status == null ? "active" : "")" asp-action="Index">All (@totalAll)</a>
+    </li>
+    @foreach (var s in OrderStatus.All)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-status="@s">
+                @(s == OrderStatus.Pending ? "Pending (Unpaid)" : s) (@(Model.CountsByStatus.GetValueOrDefault(s)))
+            </a>
+        </li>
+    }
+</ul>
+
+@if (Model.Orders.Count == 0)
+{
+    <div class="card p-4 text-center text-muted">No orders with this status.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-admin table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th class="text-end">Items</th>
+                    <th class="text-end">Total</th>
+                    <th>Status</th>
+                    <th class="text-end"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model.Orders)
+                {
+                    <tr>
+                        <td class="fw-semibold">#@o.Id</td>
+                        <td>@o.OrderDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <div>@o.User?.FullName</div>
+                            <div class="small text-muted">@o.ContactEmail</div>
+                        </td>
+                        <td class="text-end">@o.OrderItems.Sum(i => i.Quantity)</td>
+                        <td class="text-end">@o.TotalAmount.ToString("0.00") RON</td>
+                        <td><span class="badge @OrderStatus.BadgeClass(o.Status)">@o.Status</span></td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@o.Id" class="btn btn-sm btn-outline-gold">Details</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Orders pages">
+            <ul class="pagination pagination-sm">
+                @for (var i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-status="@Model.Status">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

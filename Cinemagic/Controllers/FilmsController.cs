@@ -61,12 +61,14 @@ namespace Cinemagic.Controllers
             var targetDate = date?.Date ?? DateTime.Today;
 
             var hasAnyOnTargetDate = await _context.Screenings
-                .AnyAsync(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate);
+                .AnyAsync(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate
+                               && s.Product != null && s.Product.IsActive);
 
             if (!hasAnyOnTargetDate && !date.HasValue)
             {
                 var nextScreeningDate = await _context.Screenings
-                    .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date >= DateTime.Today)
+                    .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date >= DateTime.Today
+                                && s.Product != null && s.Product.IsActive)
                     .OrderBy(s => s.StartTime)
                     .Select(s => (DateTime?)s.StartTime.Date)
                     .FirstOrDefaultAsync();
@@ -78,7 +80,7 @@ namespace Cinemagic.Controllers
                 else
                 {
                     var fallbackDate = await _context.Screenings
-                        .Where(s => s.CinemaId == cinemaId.Value)
+                        .Where(s => s.CinemaId == cinemaId.Value && s.Product != null && s.Product.IsActive)
                         .OrderByDescending(s => s.StartTime)
                         .Select(s => (DateTime?)s.StartTime.Date)
                         .FirstOrDefaultAsync();
@@ -90,13 +92,15 @@ namespace Cinemagic.Controllers
                 }
             }
 
+            // Filmele dezactivate din admin nu mai apar in program
             var query = _context.Screenings
                 .Include(s => s.Product)
                     .ThenInclude(p => p!.FilmDetails)
                         .ThenInclude(fd => fd!.FilmGenres)
                             .ThenInclude(fg => fg!.Genre)
                 .Include(s => s.Cinema)
-                .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate);
+                .Where(s => s.CinemaId == cinemaId.Value && s.StartTime.Date == targetDate
+                            && s.Product != null && s.Product.IsActive);
 
             if (!string.IsNullOrWhiteSpace(format))
             {
@@ -143,6 +147,7 @@ namespace Cinemagic.Controllers
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
+            // Un film dezactivat da 404 si prin link direct
             var film = await _context.Products
                 .Include(p => p.Category)
                 .Include(p => p.FilmDetails)
@@ -154,7 +159,7 @@ namespace Cinemagic.Controllers
                 .Include(p => p.FilmDetails)
                     .ThenInclude(fd => fd!.CastMembers)
                         .ThenInclude(cm => cm!.Person)
-                .FirstOrDefaultAsync(p => p.Id == id && p.FilmDetails != null);
+                .FirstOrDefaultAsync(p => p.Id == id && p.FilmDetails != null && p.IsActive);
 
             if (film == null)
                 return NotFound();

@@ -52,9 +52,10 @@ namespace Cinemagic.Controllers
             }
 
             var query = _context.Products
-                .Include(p => p.Category)
-                .Include(p => p.FilmDetails)
-                .AsQueryable();
+     .Include(p => p.Category)
+     .Include(p => p.FilmDetails)
+     .Where(p => p.IsActive)
+     .AsQueryable();
 
             if (categories != null && categories.Any())
             {

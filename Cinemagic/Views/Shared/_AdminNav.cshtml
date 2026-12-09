@@ -1,0 +1,15 @@
+﻿@{
+    var current = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Active(string controller) => current == controller ? "active" : "";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <h1 class="h3 text-gold m-0">Administration</h1>
+    <ul class="nav admin-nav gap-2">
+        <li class="nav-item"><a class="nav-link @Active("AdminDashboard")" asp-controller="AdminDashboard" asp-action="Index">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link @Active("AdminProducts")" asp-controller="AdminProducts" asp-action="Index">Products</a></li>
+        <li class="nav-item"><a class="nav-link @Active("AdminCategories")" asp-controller="AdminCategories" asp-action="Index">Categories</a></li>
+        <li class="nav-item"><a class="nav-link @Active("AdminOrders")" asp-controller="AdminOrders" asp-action="Index">Orders</a></li>
+        <li class="nav-item"><a class="nav-link @Active("AdminReviews")" asp-controller="AdminReviews" asp-action="Index">Reviews</a></li>
+    </ul>
+</div>
