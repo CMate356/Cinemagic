@@ -1,0 +1,76 @@
+﻿@using Cinemagic.Services
+@model OrderDetailsViewModel
+@{
+    var o = Model.Order;
+    ViewData["Title"] = $"Comanda #{o.Id}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0" style="color:#d4af37;">Comanda #@o.Id</h1>
+    <span class="badge fs-6 @OrderStatus.BadgeClass(o.Status)">@OrderStatus.Label(o.Status)</span>
+</div>
+
+@if (TempData["SuccessMessage"] is string ok)
+{
+    <div class="alert alert-success">@ok</div>
+}
+
+<p class="small" style="opacity:.8;">Plasată la @o.OrderDate.ToString("dd.MM.yyyy HH:mm")</p>
+
+<div class="table-responsive">
+    <table class="table table-dark align-middle">
+        <thead>
+            <tr><th>Articol</th><th class="text-end">Cant.</th><th class="text-end">Preț</th><th class="text-end">Total</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var i in o.OrderItems)
+            {
+                <tr>
+                    <td>
+                        @if (i.Screening is { } s)
+                        {
+                            <div>@(s.Product?.Title ?? "Proiecție")</div>
+                            <div class="small" style="opacity:.7;">@s.Cinema?.Name · @s.StartTime.ToString("dd.MM.yyyy HH:mm") · @s.Format</div>
+                            @if (Model.SeatsByScreening.TryGetValue(s.Id, out var seatCodes))
+                            {
+                                <div class="small" style="opacity:.7;">Locuri: @seatCodes</div>
+                            }
+                        }
+                        else
+                        {
+                            @(i.Product?.Title ?? "Produs")
+                        }
+                    </td>
+                    <td class="text-end">@i.Quantity</td>
+                    <td class="text-end">@i.UnitPrice.ToString("0.00") RON</td>
+                    <td class="text-end">@((i.Quantity * i.UnitPrice).ToString("0.00")) RON</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><td colspan="3" class="text-end">Subtotal</td><td class="text-end">@o.Subtotal.ToString("0.00") RON</td></tr>
+            <tr><td colspan="3" class="text-end">Livrare: @(o.DeliveryMethod?.Name ?? "-")</td><td class="text-end">@o.DeliveryCost.ToString("0.00") RON</td></tr>
+            @if (o.DiscountAmount > 0)
+            {
+                <tr><td colspan="3" class="text-end">Reducere</td><td class="text-end">-@o.DiscountAmount.ToString("0.00") RON</td></tr>
+            }
+            <tr style="color:#d4af37;font-weight:700;"><td colspan="3" class="text-end">Total</td><td class="text-end">@o.TotalAmount.ToString("0.00") RON</td></tr>
+        </tfoot>
+    </table>
+</div>
+
+<div class="mb-4 small">
+    <div>Email: @o.ContactEmail · Telefon: @o.ShippingPhone</div>
+    <div>Livrare la: @o.ShippingStreet, @o.ShippingCity</div>
+</div>
+
+<div class="d-flex flex-wrap gap-2">
+    <a asp-action="Index" class="btn btn-outline-light">Înapoi la comenzi</a>
+    @if (Model.CanCancel)
+    {
+        <form asp-action="Cancel" asp-route-id="@o.Id" method="post" class="d-inline"
+              onsubmit="return confirm('@(o.Status == OrderStatus.Paid ? "Comanda este plătită. Anularea o rambursează pe card. Continui?" : "Sigur vrei să anulezi comanda?")');">
+            <button type="submit" class="btn btn-outline-danger">Anulează comanda</button>
+        </form>
+    }
+</div>
