@@ -1,0 +1,33 @@
+﻿@model CheckoutDeliveryViewModel
+@{
+    ViewData["Title"] = "Metodă de livrare";
+}
+
+<h1 class="h3 mb-3" style="color:#d4af37;">Metodă de livrare</h1>
+<partial name="_Steps" model="2" />
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+
+<form asp-action="Delivery" method="post">
+    <div class="list-group mb-4">
+        @foreach (var m in Model.Methods)
+        {
+            <label class="list-group-item d-flex justify-content-between align-items-center">
+                <span>
+                    <input type="radio" class="form-check-input me-2" name="deliveryMethodId" value="@m.Id"
+                           checked="@(m.Id == Model.SelectedId)" />
+                    @m.Name
+                </span>
+                <span>@(m.Cost == 0 ? "Gratuit" : $"{m.Cost:0.00} RON")</span>
+            </label>
+        }
+    </div>
+
+    <div class="d-flex gap-2">
+        <a asp-action="Index" class="btn btn-outline-light">Înapoi</a>
+        <button type="submit" class="btn px-4" style="background-color:#d4af37;color:#000;font-weight:600;">Continuă</button>
+    </div>
+</form>

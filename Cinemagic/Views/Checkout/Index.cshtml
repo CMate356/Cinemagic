@@ -1,0 +1,72 @@
+﻿@model CheckoutContactViewModel
+@{
+    ViewData["Title"] = "Finalizare comandă";
+}
+
+<h1 class="h3 mb-3" style="color:#d4af37;">Finalizare comandă</h1>
+<partial name="_Steps" model="1" />
+
+@if (TempData["WarningMessage"] is string warning)
+{
+    <div class="alert alert-warning">@warning</div>
+}
+
+@if (Model.NeedsAddress && Model.SavedAddresses.Count > 0)
+{
+    <div class="mb-3">
+        <div class="small mb-1">Adrese salvate:</div>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var a in Model.SavedAddresses)
+            {
+                <a asp-action="Index" asp-route-addressId="@a.Id" class="btn btn-sm btn-outline-light">
+                    @a.Street, @a.City @(a.IsDefault ? "(implicită)" : "")
+                </a>
+            }
+        </div>
+    </div>
+}
+
+<form asp-action="Contact" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="ContactEmail" class="form-label">Email</label>
+            <input asp-for="ContactEmail" class="form-control" />
+            <span asp-validation-for="ContactEmail" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Phone" class="form-label">Telefon</label>
+            <input asp-for="Phone" class="form-control" />
+            <span asp-validation-for="Phone" class="text-danger"></span>
+        </div>
+
+        @if (Model.NeedsAddress)
+        {
+            <div class="col-md-8">
+                <label asp-for="Street" class="form-label">Strada și numărul</label>
+                <input asp-for="Street" class="form-control" />
+                <span asp-validation-for="Street" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="City" class="form-label">Orașul</label>
+                <input asp-for="City" class="form-control" />
+                <span asp-validation-for="City" class="text-danger"></span>
+            </div>
+        }
+        else
+        {
+            <div class="col-12">
+                <div class="small" style="opacity:.8;">Comanda conține doar bilete, deci nu ai nevoie de o adresă de livrare.</div>
+            </div>
+        }
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <a asp-controller="Cart" asp-action="Index" class="btn btn-outline-light">Înapoi la coș</a>
+        <button type="submit" class="btn px-4" style="background-color:#d4af37;color:#000;font-weight:600;">Continuă</button>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

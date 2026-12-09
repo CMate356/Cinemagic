@@ -1,0 +1,68 @@
+﻿@using Cinemagic.Services
+@model OrdersIndexViewModel
+@{
+    ViewData["Title"] = "Comenzile mele";
+}
+
+@functions {
+    static string Summary(Order o)
+    {
+        var names = o.OrderItems
+            .Select(i => $"{(i.Screening?.Product?.Title ?? i.Product?.Title ?? "Articol")} ×{i.Quantity}")
+            .ToList();
+        return names.Count <= 2
+            ? string.Join(", ", names)
+            : string.Join(", ", names.Take(2)) + $" +{names.Count - 2}";
+    }
+}
+
+<h1 class="h3 mb-3" style="color:#d4af37;">Comenzile mele</h1>
+
+@if (TempData["SuccessMessage"] is string ok)
+{
+    <div class="alert alert-success">@ok</div>
+}
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-sm @(Model.Status is null ? "btn-gold text-dark" : "btn-outline-light")">Toate</a>
+    @foreach (var s in OrderStatus.All)
+    {
+        <a asp-action="Index" asp-route-status="@s"
+           class="btn btn-sm @(Model.Status == s ? "btn-gold text-dark" : "btn-outline-light")">@OrderStatus.Label(s)</a>
+    }
+</div>
+
+@if (Model.Orders.Count == 0)
+{
+    <div class="alert alert-info">Nu ai nicio comandă@(Model.Status is null ? "" : " cu acest status").</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-dark align-middle">
+            <thead>
+                <tr>
+                    <th>Comanda</th>
+                    <th>Data</th>
+                    <th>Produse</th>
+                    <th class="text-end">Total</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model.Orders)
+                {
+                    <tr>
+                        <td>#@o.Id</td>
+                        <td>@o.OrderDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@Summary(o)</td>
+                        <td class="text-end">@o.TotalAmount.ToString("0.00") RON</td>
+                        <td><span class="badge @OrderStatus.BadgeClass(o.Status)">@OrderStatus.Label(o.Status)</span></td>
+                        <td class="text-end"><a asp-action="Details" asp-route-id="@o.Id" class="btn btn-sm btn-outline-light">Detalii</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

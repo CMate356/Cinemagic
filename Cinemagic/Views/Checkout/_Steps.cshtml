@@ -1,0 +1,14 @@
+﻿@model int
+@{
+    var steps = new[] { "Contact și adresă", "Livrare", "Sumar", "Plată" };
+}
+<ol class="list-unstyled d-flex flex-wrap gap-3 mb-4">
+    @for (var i = 0; i < steps.Length; i++)
+    {
+        var active = i + 1 == Model;
+        <li class="d-flex align-items-center gap-2" style="@(active ? "color:#d4af37;font-weight:600;" : "opacity:.6;")">
+            <span class="badge rounded-pill" style="background-color:@(active ? "#d4af37" : "#555");color:#000;">@(i + 1)</span>
+            @steps[i]
+        </li>
+    }
+</ol>

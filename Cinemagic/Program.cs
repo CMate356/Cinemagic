@@ -11,6 +11,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddScoped<ICinemaService, CinemaService>();
 builder.Services.AddScoped<IScreeningScheduleService, ScreeningScheduleService>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+builder.Services.AddScoped<CheckoutCartService>();
+builder.Services.AddScoped<PaymentConfirmationService>();
+builder.Services.AddScoped<DiscountService>();
 builder.Services.AddSingleton<SeatReservationService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -34,7 +37,9 @@ builder.Services.AddScoped<OrderStatusService>();
 builder.Services.AddScoped<ProductImageStorage>(); // A9: upload imagini produse
 builder.Services.AddScoped<ReviewService>(); // B3: recenzii
 builder.Services.AddScoped<SalesDashboardService>(); // B4: dashboard
-
+builder.Services.Configure<MailOptions>(builder.Configuration.GetSection(MailOptions.SectionName));
+builder.Services.AddSingleton<IEmailSender, MailtrapEmailSender>();
+builder.Services.AddScoped<OrderEmailService>(); // B6: confirmation email
 builder.Services.AddSession();
 
 var app = builder.Build();

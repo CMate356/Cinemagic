@@ -10,7 +10,7 @@ public class StripeOptions
 {
     public const string SectionName = "Stripe";
     public string SecretKey { get; set; } = string.Empty;
-    public string WebhookSecret { get; set; } = string.Empty; // used from week 9
+    public string WebhookSecret { get; set; } = string.Empty; // used by the webhook
 }
 
 public record CheckoutSessionInfo(string Id, string Url);
@@ -20,6 +20,16 @@ public interface IPaymentGateway
     /// The order must have its OrderItems loaded: Order.TotalAmount is calculated from them.
     Task<CheckoutSessionInfo> CreateCheckoutSessionAsync(
         Order order, string successUrl, string cancelUrl, CancellationToken ct = default);
+
+    /// Refunds the whole payment. The idempotency key makes a repeated call safe (Stripe refunds only once).
+    Task RefundAsync(string paymentIntentId, string idempotencyKey, CancellationToken ct = default);
+
+    /// The payment behind a finished Checkout session, or null if Stripe does not know the session
+    /// (for example the fake session ID of the seeded demo order).
+    Task<string?> GetPaymentIntentIdAsync(string sessionId, CancellationToken ct = default);
+
+    /// Closes an unpaid Checkout session so the customer can no longer pay it.
+    Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken ct = default);
 }
 
 /// Stripe Checkout in test mode.
@@ -85,5 +95,31 @@ public class StripePaymentGateway : IPaymentGateway
 
         var session = await new SessionService(_client).CreateAsync(options, cancellationToken: ct);
         return new CheckoutSessionInfo(session.Id, session.Url);
+    }
+
+    public async Task RefundAsync(string paymentIntentId, string idempotencyKey, CancellationToken ct = default)
+    {
+        await new RefundService(_client).CreateAsync(
+            new RefundCreateOptions { PaymentIntent = paymentIntentId },
+            new RequestOptions { IdempotencyKey = idempotencyKey },
+            cancellationToken: ct);
+    }
+
+    public async Task<string?> GetPaymentIntentIdAsync(string sessionId, CancellationToken ct = default)
+    {
+        try
+        {
+            var session = await new SessionService(_client).GetAsync(sessionId, cancellationToken: ct);
+            return session.PaymentIntentId;
+        }
+        catch (StripeException ex) when (ex.StripeError?.Code == "resource_missing")
+        {
+            return null;
+        }
+    }
+
+    public async Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken ct = default)
+    {
+        await new SessionService(_client).ExpireAsync(sessionId, cancellationToken: ct);
     }
 }
