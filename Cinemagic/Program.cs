@@ -37,7 +37,9 @@ builder.Services.AddScoped<OrderStatusService>();
 builder.Services.AddScoped<ProductImageStorage>(); // A9: upload imagini produse
 builder.Services.AddScoped<ReviewService>(); // B3: recenzii
 builder.Services.AddScoped<SalesDashboardService>(); // B4: dashboard
-
+builder.Services.Configure<MailOptions>(builder.Configuration.GetSection(MailOptions.SectionName));
+builder.Services.AddSingleton<IEmailSender, MailtrapEmailSender>();
+builder.Services.AddScoped<OrderEmailService>(); // B6: confirmation email
 builder.Services.AddSession();
 
 var app = builder.Build();

@@ -14,6 +14,7 @@ namespace Cinemagic.Controllers
     public class StripeWebhookController(
         IOptions<StripeOptions> options,
         PaymentConfirmationService confirmation,
+        OrderEmailService emails,
         ILogger<StripeWebhookController> logger) : Controller
     {
         [HttpPost("stripe/webhook")]
@@ -52,6 +53,10 @@ namespace Cinemagic.Controllers
                         orderId, stripeEvent.Id, session.AmountTotal, session.PaymentIntentId);
                     logger.LogInformation("Stripe event {EventId} for order {OrderId}: {Result}", stripeEvent.Id, orderId, result);
 
+                    // Only a newly confirmed order gets an email: repeated events are AlreadyProcessed, so no second email.
+                    // SendConfirmationAsync never throws, so a mail problem cannot make Stripe retry the webhook.
+                    if (result == PaymentConfirmResult.Confirmed)
+                        await emails.SendConfirmationAsync(orderId);
                     // The customer paid but we could not refund an oversold order: answer 500 so Stripe tries again.
                     if (result == PaymentConfirmResult.RefundFailed) return StatusCode(500);
                 }
