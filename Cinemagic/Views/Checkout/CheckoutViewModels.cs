@@ -14,6 +14,7 @@ public class CheckoutState
     public string Street { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public int? DeliveryMethodId { get; set; }
+    public string? DiscountCode { get; set; }
 }
 
 public class CheckoutContactViewModel
@@ -55,6 +56,7 @@ public class CheckoutSummaryViewModel
     public string DeliveryName { get; set; } = string.Empty;
     public decimal Subtotal { get; set; }
     public decimal DeliveryCost { get; set; }
-    public decimal DiscountAmount { get; set; } // filled in week 10 (discount codes)
+    public decimal DiscountAmount { get; set; }
+    public string? DiscountCode { get; set; } // the applied code, if any
     public decimal Total => Subtotal + DeliveryCost - DiscountAmount;
 }

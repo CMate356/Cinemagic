@@ -1,11 +1,11 @@
-﻿using System.Text.Json;
-using Cinemagic.Data;
+﻿using Cinemagic.Data;
 using Cinemagic.Models;
 using Cinemagic.Services;
 using Cinemagic.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace Cinemagic.Controllers
 {
@@ -20,6 +20,7 @@ namespace Cinemagic.Controllers
         SeatReservationService seats,
         IPaymentGateway gateway,
         OrderStatusService orderStatus,
+        DiscountService discounts,
         ILogger<CheckoutController> logger) : Controller
     {
         private const string StateKey = "Cinemagic_Checkout";
@@ -197,7 +198,20 @@ namespace Cinemagic.Controllers
             var methods = await AllowedMethodsAsync(cart.HasPhysicalItems);
             var method = methods.FirstOrDefault(m => m.Id == state.DeliveryMethodId);
             if (method is null) return RedirectToAction(nameof(Delivery));
-
+            // The applied code is checked again every time: it may have expired or been used up in the meantime.
+            var discountAmount = 0m;
+            string? discountCode = null;
+            if (!string.IsNullOrEmpty(state.DiscountCode))
+            {
+                var d = await discounts.ValidateAsync(state.DiscountCode, cart.Subtotal, method.Cost);
+                if (d.Ok) { discountAmount = d.Amount; discountCode = d.Code!.Code; }
+                else
+                {
+                    state.DiscountCode = null;
+                    SaveState(state);
+                    TempData["WarningMessage"] = d.Error;
+                }
+            }
             return View(new CheckoutSummaryViewModel
             {
                 Lines = cart.Lines,
@@ -207,10 +221,51 @@ namespace Cinemagic.Controllers
                 DeliveryName = method.Name,
                 Subtotal = cart.Subtotal,
                 DeliveryCost = method.Cost,
-                DiscountAmount = 0m
+                DiscountAmount = discountAmount,
+                DiscountCode = discountCode
             });
         }
 
+        // POST /Cart/ApplyDiscount: the route the specification asks for (B5), handled here because
+        // the checkout state lives in this controller. The form is on the summary page.
+        [HttpPost("Cart/ApplyDiscount"), ValidateAntiForgeryToken]
+        public async Task<IActionResult> ApplyDiscount(string? code)
+        {
+            if (await currentUser.GetUserIdAsync(User) is not int userId) return Challenge();
+            var cart = await cartService.LoadAsync(userId, HttpContext.Session);
+            if (!cart.Ok) return BackToCart(cart);
+
+            var state = LoadState(userId);
+            if (string.IsNullOrEmpty(state.ContactEmail)) return RedirectToAction(nameof(Index));
+
+            var methods = await AllowedMethodsAsync(cart.HasPhysicalItems);
+            var method = methods.FirstOrDefault(m => m.Id == state.DeliveryMethodId);
+            if (method is null) return RedirectToAction(nameof(Delivery));
+
+            var d = await discounts.ValidateAsync(code, cart.Subtotal, method.Cost);
+            if (!d.Ok)
+            {
+                TempData["WarningMessage"] = d.Error;
+            }
+            else
+            {
+                state.DiscountCode = d.Code!.Code;
+                SaveState(state);
+                TempData["SuccessMessage"] = $"Codul {d.Code.Code} a fost aplicat: -{d.Amount:0.00} RON.";
+            }
+            return RedirectToAction(nameof(Summary));
+        }
+
+        // POST /Cart/RemoveDiscount
+        [HttpPost("Cart/RemoveDiscount"), ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveDiscount()
+        {
+            if (await currentUser.GetUserIdAsync(User) is not int userId) return Challenge();
+            var state = LoadState(userId);
+            state.DiscountCode = null;
+            SaveState(state);
+            return RedirectToAction(nameof(Summary));
+        }
         // Step 4: payment ----------------------------------------------------------------------
 
         // POST /Checkout/Pay: saves the order as Pending (Unpaid), then sends the customer to Stripe.
@@ -227,7 +282,22 @@ namespace Cinemagic.Controllers
             var methods = await AllowedMethodsAsync(cart.HasPhysicalItems);
             var method = methods.FirstOrDefault(m => m.Id == state.DeliveryMethodId);
             if (method is null) return RedirectToAction(nameof(Delivery));
-
+            // The discount is validated again here, on the server, right before the order is saved.
+            var discountAmount = 0m;
+            int? discountCodeId = null;
+            if (!string.IsNullOrEmpty(state.DiscountCode))
+            {
+                var d = await discounts.ValidateAsync(state.DiscountCode, cart.Subtotal, method.Cost);
+                if (!d.Ok)
+                {
+                    state.DiscountCode = null;
+                    SaveState(state);
+                    TempData["WarningMessage"] = d.Error;
+                    return RedirectToAction(nameof(Summary));
+                }
+                discountAmount = d.Amount;
+                discountCodeId = d.Code!.Id;
+            }
             // The customer will be on Stripe's page for a while: keep the seats held for 30 minutes.
             foreach (var line in cart.Lines.Where(l => l.IsTicket))
             {
@@ -256,7 +326,8 @@ namespace Cinemagic.Controllers
                 ShippingCity = hasAddress ? state.City : "-",
                 ShippingPhone = state.Phone,
                 DeliveryCost = method.Cost,
-                DiscountAmount = 0m // discount codes are added in week 10
+                DiscountAmount = discountAmount,
+                DiscountCodeId = discountCodeId // discount codes are added in week 10
             };
             foreach (var line in cart.Lines)
             {

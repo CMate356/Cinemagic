@@ -41,6 +41,14 @@ public class OrderStatusService(ApplicationDbContext db)
 
         if (restoreStock)
         {
+            // A cancelled paid order gives its discount use back.
+            var discountId = await db.Orders.AsNoTracking()
+                .Where(o => o.Id == orderId).Select(o => o.DiscountCodeId).FirstOrDefaultAsync(ct);
+            if (discountId is int did)
+            {
+                await db.DiscountCodes.Where(d => d.Id == did && d.UsedCount > 0)
+                    .ExecuteUpdateAsync(set => set.SetProperty(d => d.UsedCount, d => d.UsedCount - 1), ct);
+            }
             var items = await db.OrderItems.AsNoTracking().Where(i => i.OrderId == orderId).ToListAsync(ct);
             foreach (var item in items)
             {

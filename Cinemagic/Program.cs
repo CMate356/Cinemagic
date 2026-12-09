@@ -13,6 +13,7 @@ builder.Services.AddScoped<IScreeningScheduleService, ScreeningScheduleService>(
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
 builder.Services.AddScoped<CheckoutCartService>();
 builder.Services.AddScoped<PaymentConfirmationService>();
+builder.Services.AddScoped<DiscountService>();
 builder.Services.AddSingleton<SeatReservationService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

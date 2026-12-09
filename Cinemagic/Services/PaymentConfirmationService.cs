@@ -78,7 +78,16 @@ public class PaymentConfirmationService(
                 await tx.CommitAsync(ct); // the event is recorded, the order was already cancelled or paid
                 return PaymentConfirmResult.NotPending;
             }
-
+            // The discount code is counted as used only now that the order is paid (a use is never spent on an abandoned order).
+            if (order.DiscountCodeId is int discountId)
+            {
+                var counted = await db.DiscountCodes
+                    .Where(d => d.Id == discountId && d.UsedCount < d.MaxUses)
+                    .ExecuteUpdateAsync(set => set.SetProperty(d => d.UsedCount, d => d.UsedCount + 1), ct);
+                if (counted == 0)
+                    logger.LogWarning("Order {OrderId}: discount code {DiscountId} reached its maximum uses while this order was being paid. The order keeps its discount.",
+                        orderId, discountId);
+            }
             foreach (var item in order.OrderItems)
             {
                 var qty = item.Quantity;
