@@ -6,6 +6,76 @@
 
 <partial name="_CinemaPicker" model="Model" />
 
+@if (!string.IsNullOrWhiteSpace(Model.FilmSearch))
+{
+    <section class="mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 text-gold mb-0">
+                Available cinemas for "@Model.FilmSearch" (@Model.FilmSearchResults.Count)
+            </h2>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary">
+                Clear search
+            </a>
+        </div>
+
+        @if (!Model.FilmSearchResults.Any())
+        {
+            <div class="p-3 rounded bg-card text-light border border-secondary">
+                No active films with screenings found matching "@Model.FilmSearch".
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var result in Model.FilmSearchResults)
+                {
+                    <div class="col-12 col-md-6">
+                        <div class="card h-100 bg-card text-light p-3" style="background-color: #111b33; border: 1px solid #24365e;">
+                            <div class="d-flex gap-3">
+                                @if (!string.IsNullOrWhiteSpace(result.Film.ImageUrl))
+                                {
+                                    <img src="@result.Film.ImageUrl"
+                                         alt="@result.Film.Title"
+                                         class="rounded"
+                                         style="width: 72px; height: 104px; object-fit: cover; flex-shrink: 0;" />
+                                }
+                                <div class="flex-grow-1">
+                                    <h3 class="h6 mb-1">@result.Film.Title</h3>
+                                    @if (!string.IsNullOrWhiteSpace(result.Film.Category?.Name))
+                                    {
+                                        <small class="text-muted d-block mb-2">@result.Film.Category.Name</small>
+                                    }
+
+                                    @if (result.AvailableCinemas.Any())
+                                    {
+                                        <div class="small text-secondary mb-2">Available at:</div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @foreach (var cinema in result.AvailableCinemas)
+                                            {
+                                                <a asp-controller="Films"
+                                                   asp-action="Index"
+                                                   asp-route-cinemaId="@cinema.Id"
+                                                   asp-route-search="@result.Film.Title"
+                                                   class="btn btn-sm btn-outline-warning">
+                                                    @cinema.Name
+                                                </a>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="small text-muted">No screenings available right now.</div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}
+
 @if (Model.RecommendedProducts.Any())
 {
     <section class="mt-5">
@@ -19,7 +89,7 @@
             @foreach (var item in Model.RecommendedProducts)
             {
                 <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="card h-100 bg-dark text-light border-secondary">
+                    <div class="card h-100 bg-card text-light" style="background-color: #111b33; border: 1px solid #24365e;">
                         @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
                         {
                             <img src="@item.ImageUrl" class="card-img-top" alt="@item.Title" style="height: 220px; object-fit: cover;" />

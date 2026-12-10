@@ -24,8 +24,9 @@ namespace Cinemagic.Controllers
 
         public async Task<IActionResult> SelectCinema(string name, int? id)
         {
+            var lowerName = name?.Trim().ToLower();
             var cinema = await _context.Cinemas
-                .FirstOrDefaultAsync(c => (id.HasValue && c.Id == id.Value) || (name != null && c.Name.Contains(name)));
+                .FirstOrDefaultAsync(c => (id.HasValue && c.Id == id.Value) || (lowerName != null && c.Name != null && c.Name.ToLower().Contains(lowerName)));
 
             if (cinema != null)
             {
@@ -109,7 +110,10 @@ namespace Cinemagic.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                query = query.Where(s => s.Product != null && s.Product.Title.Contains(search));
+                var term = search.Trim().ToLower();
+                query = query.Where(s => s.Product != null
+                                         && s.Product.Title != null
+                                         && s.Product.Title.ToLower().Contains(term));
             }
 
             query = sortBy switch

@@ -237,14 +237,6 @@ namespace Cinemagic.Controllers
             var hall = await ResolveHallForScreeningAsync(screening);
             int totalCapacity = hall.RowSpecs.Sum(r => r.Left + r.Right);
 
-            int occupiedCount = 0;
-            if (screening.TotalSeats > 0)
-            {
-                int rawOccupied = Math.Max(0, screening.TotalSeats - screening.AvailableSeats);
-                occupiedCount = (int)Math.Round((double)rawOccupied / screening.TotalSeats * totalCapacity);
-                occupiedCount = Math.Clamp(occupiedCount, 0, totalCapacity);
-            }
-
             var allCodes = new List<string>(totalCapacity);
             for (int r = 0; r < hall.RowSpecs.Length; r++)
             {
@@ -259,17 +251,37 @@ namespace Cinemagic.Controllers
                     allCodes.Add($"{rowLetter}{seatNum++}");
             }
 
-            var rng = new Random(screening.Id * 7919);
-            var occupiedSet = allCodes
-                .OrderBy(_ => rng.Next())
-                .Take(occupiedCount)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var validCodesSet = allCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var holderKey = GetCurrentHolderKey();
-            var unavailableFromService = await seatReservation.GetUnavailableSeatsAsync(screening.Id, holderKey);
+            // 1. Locurile confirmate + hold-urile active ale oricărui utilizator
+            var occupiedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var unavailableFromService = await seatReservation.GetAllUnavailableSeatsAsync(screening.Id);
             foreach (var code in unavailableFromService)
             {
-                occupiedSet.Add(code);
+                if (validCodesSet.Contains(code))
+                    occupiedSet.Add(code);
+            }
+
+            // 2. Completare opțională din diferența TotalSeats - AvailableSeats (fără a depăși locurile deja ocupate)
+            int targetOccupiedCount = 0;
+            if (screening.TotalSeats > 0)
+            {
+                int rawOccupied = Math.Max(0, screening.TotalSeats - screening.AvailableSeats);
+                targetOccupiedCount = (int)Math.Round((double)rawOccupied / screening.TotalSeats * totalCapacity);
+                targetOccupiedCount = Math.Clamp(targetOccupiedCount, 0, totalCapacity);
+            }
+
+            int extraNeeded = Math.Max(0, targetOccupiedCount - occupiedSet.Count);
+            if (extraNeeded > 0)
+            {
+                var rng = new Random(screening.Id * 7919);
+                var extraSeats = allCodes
+                    .Where(c => !occupiedSet.Contains(c))
+                    .OrderBy(_ => rng.Next())
+                    .Take(extraNeeded);
+
+                foreach (var code in extraSeats)
+                    occupiedSet.Add(code);
             }
 
             int effectiveAvailable = Math.Max(0, totalCapacity - occupiedSet.Count);

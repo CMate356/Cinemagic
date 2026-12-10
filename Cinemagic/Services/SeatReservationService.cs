@@ -116,6 +116,45 @@ namespace Cinemagic.Services
         }
 
         /// <summary>
+        /// Returnează toate locurile indisponibile pentru o proiecție (cele confirmate + toate hold-urile active neexpirate),
+        /// indiferent de HolderKey (pentru afișarea hărții locurilor către oricare utilizator).
+        /// </summary>
+        public async Task<HashSet<string>> GetAllUnavailableSeatsAsync(int screeningId)
+        {
+            var unavailable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var gate = GetScreeningLock(screeningId);
+
+            bool acquired = await gate.WaitAsync(LockTimeout);
+            if (!acquired)
+                return unavailable;
+
+            try
+            {
+                var now = DateTime.UtcNow;
+
+                if (_confirmedSeats.TryGetValue(screeningId, out var confirmed))
+                {
+                    foreach (var code in confirmed)
+                        unavailable.Add(code);
+                }
+
+                if (_activeHolds.TryGetValue(screeningId, out var holds))
+                {
+                    CleanupExpiredHolds(holds, now);
+                    foreach (var code in holds.Keys)
+                    {
+                        unavailable.Add(code);
+                    }
+                }
+
+                return unavailable;
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+        /// <summary>
         /// Returnează locurile reținute activ (neexpirate) chiar de către acest HolderKey,
         /// plus secundele rămase până la expirare.
         /// </summary>

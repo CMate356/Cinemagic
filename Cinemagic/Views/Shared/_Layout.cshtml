@@ -62,8 +62,18 @@
 
                 <div class="collapse navbar-collapse" id="mainNavbarContent">
                     <!-- Search Movies Bar -->
-                    <form class="d-flex mx-auto my-2 my-lg-0 flex-grow-1 px-lg-3" style="max-width: 450px;" method="get" asp-controller="Films" asp-action="Index">
-                        <input class="form-control form-control-sm bg-dark text-light border-secondary" type="search" name="search" placeholder="Search movies..." aria-label="Search" autocomplete="off">
+                    <form class="d-flex mx-auto my-2 my-lg-0 flex-grow-1 px-lg-3"
+                          style="max-width: 450px;"
+                          method="get"
+                          asp-controller="Home"
+                          asp-action="Index">
+                        <input class="form-control form-control-sm bg-dark text-light border-secondary"
+                               type="search"
+                               name="filmSearch"
+                               value="@Context.Request.Query["filmSearch"]"
+                               placeholder="Search movies..."
+                               aria-label="Search"
+                               autocomplete="off">
                     </form>
 
                     <!-- Main Menu & Authentication -->
@@ -101,7 +111,7 @@
                             @if (User.IsInRole("Admin"))
                             {
                                 <li class="nav-item">
-                                 <a class="btn btn-gold btn-sm px-3 text-dark fw-bold" asp-controller="AdminDashboard" asp-action="Index">Admin</a>
+                                    <a class="btn btn-gold btn-sm px-3 text-dark fw-bold" asp-controller="AdminDashboard" asp-action="Index">Admin</a>
                                 </li>
                             }
                             <li class="nav-item">
